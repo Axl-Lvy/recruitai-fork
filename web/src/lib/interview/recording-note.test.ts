@@ -6,7 +6,7 @@ import { PROMPT_PACKS, promptPackJobFacts } from "@/lib/prompt-packs/registry";
 
 vi.mock("server-only", () => ({}));
 const tavus = vi.hoisted(() => ({
-  createConversation: vi.fn(async (body: { conversational_context: string }) => ({
+  createConversation: vi.fn(async (body: { conversational_context: string; policy?: string }) => ({
     conversation_id: "c", conversation_url: body.conversational_context && "https://x",
   })),
   ensureRecruitAiPals: vi.fn(async (prompt: string) => ({ fullPalId: prompt && "p", echoPalId: "e" })),
@@ -59,6 +59,11 @@ describe("Tavus prompt", () => {
       expect(pal).not.toContain(recordingNote(true).trim());
     },
   );
+
+  it("asks for the EU policy, which stops emotion recognition", async () => {
+    await start(pack, false);
+    expect(tavus.createConversation.mock.calls[0][0].policy).toBe("eu");
+  });
 
   it("says that nothing is recorded after a refusal", async () => {
     expect((await start(pack, false)).context).toContain(recordingNote(false).trim());

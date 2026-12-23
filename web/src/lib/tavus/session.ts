@@ -102,6 +102,8 @@ Sans end_call, la visio reste ouverte : c'est une erreur. Ne repose aucune quest
     conversational_context: context,
     custom_greeting: input.mode === "full" ? opening : undefined,
     test_mode: input.testMode === true,
+    // No emotion recognition, unless the PAL explicitly asks for it.
+    policy: "eu",
     ...input.callback,
     properties: {
       max_call_duration: TRIAL_MAX_SECONDS,

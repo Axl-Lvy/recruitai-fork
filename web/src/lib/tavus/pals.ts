@@ -1,11 +1,14 @@
 import "server-only";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { createPal, listPals, patchPal } from "@/lib/tavus/client";
+import { createPal, listPals, patchPal, TavusApiError } from "@/lib/tavus/client";
 import { env } from "@/lib/env";
 
 const FULL_NAME = "RecruitAI Interviewer FR";
 const ECHO_NAME = "RecruitAI Echo Avatar";
+
+// Without this, Tavus watches and listens to the candidate, and infers emotions. The EU AI Act bans that in hiring.
+const PERCEPTION_OFF = { perception_model: "off" };
 
 type PalCache = { full_pal_id?: string; echo_pal_id?: string; updated_at?: string };
 
@@ -36,9 +39,19 @@ async function saveCache(cache: PalCache) {
   }
 }
 
+async function turnOffPerception(palId: string): Promise<void> {
+  try {
+    await patchPal(palId, [{ op: "add", path: "/layers/perception", value: PERCEPTION_OFF }]);
+  } catch (err) {
+    // 304 = already off.
+    if (err instanceof TavusApiError && err.status === 304) return;
+    console.error("[tavus/pals] perception not turned off", err instanceof Error ? err.message : err);
+  }
+}
+
 /**
  * Ensure Full + Echo PALs exist. Creating PALs does not start a billed conversation.
- * Tavus rejects emotion_recognition "off" — omit perception or use limited/auto/full only.
+ * Turns off the perception of the candidate on the Full PAL, and logs an error if Tavus refuses.
  */
 export async function ensureRecruitAiPals(systemPrompt: string): Promise<{ fullPalId: string; echoPalId: string }> {
   const fromEnvFull = env.tavusFullPalId();
@@ -66,8 +79,8 @@ export async function ensureRecruitAiPals(systemPrompt: string): Promise<{ fullP
       languages: ["fr"],
       disclosure_type: "always",
       default_face_id: defaultFaceId,
-      // No perception layer: avoids invalid emotion_recognition values on create.
       layers: {
+        perception: PERCEPTION_OFF,
         tts: {
           tts_engine: "tavus-auto",
           tts_emotion_control: true,
@@ -84,6 +97,7 @@ export async function ensureRecruitAiPals(systemPrompt: string): Promise<{ fullP
       { op: "replace", path: "/system_prompt", value: systemPrompt.slice(0, 12_000) },
       { op: "replace", path: "/languages", value: ["fr"] },
     ]).catch(() => undefined);
+    await turnOffPerception(fullPalId);
   }
 
   if (!echoPalId) {
