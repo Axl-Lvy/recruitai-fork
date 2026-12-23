@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { fail, handleError, readJson } from "@/lib/api";
 import { getSessionContext, markStarted } from "@/lib/db";
+import { linkConversation, saveConsent } from "@/lib/db/replay";
 import { env } from "@/lib/env";
 import { createLiveToken } from "@/lib/gemini/token";
 import { plannedExperience } from "@/lib/interview/experience";
@@ -8,12 +9,19 @@ import { resolveAgencyVisioRuntime } from "@/lib/interview/runtime";
 import { voiceGender } from "@/lib/interview/voices";
 import { createOpenAiRealtimeSession } from "@/lib/openai/realtime-session";
 import { getPromptPack } from "@/lib/prompt-packs/registry";
+import { purgeSessionRecordings } from "@/lib/recording/lifecycle";
+import { CONSENT_TEXT_VERSION, currentAttempt, recordingAvailable } from "@/lib/recording/policy";
 import { isTavusQuotaError } from "@/lib/tavus/client";
 import { createTavusInterviewSession } from "@/lib/tavus/session";
+import { tavusCallback } from "@/lib/tavus/transcript";
 
 const MAX_RECONNECTS = 3;
 
-const bodySchema = z.object({ video: z.boolean().optional() });
+const bodySchema = z.object({
+  video: z.boolean().optional(),
+  /** The candidate's answer to the recording question. Absent when the page did not ask. */
+  recording: z.object({ accepted: z.boolean(), camera: z.boolean() }).optional(),
+});
 
 /**
  * Candidate interview live mint from a job invite.
@@ -24,7 +32,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
   const { token } = await ctx.params;
   const found = await getSessionContext(token);
   if (!found) return fail("Lien d'entretien invalide.", 404);
-  const { session, brief, agency } = found;
+  const { session, job, brief, agency } = found;
   const maxAttempts = session.max_attempts ?? 1;
   const attemptsUsed = session.attempts_used ?? 0;
   if (session.status === "completed" && attemptsUsed >= maxAttempts) {
@@ -41,6 +49,24 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
 
   const body = await readJson(req, bodySchema);
   if ("error" in body) return body.error;
+
+  let recorded = false;
+  if (body.data.recording) {
+    const { accepted, camera } = body.data.recording;
+    // Without a stored choice the recording cannot start, but the interview must.
+    const stored = await saveConsent({
+      session_id: session.id, agency_id: session.agency_id, attempt_number: currentAttempt(session),
+      accepted, camera, text_version: CONSENT_TEXT_VERSION, decided_at: new Date().toISOString(),
+    }).then(() => true, (err) => {
+      console.error("[live] recording choice not stored", err);
+      return false;
+    });
+    recorded = stored && accepted && camera && recordingAvailable(job);
+    if (!accepted) {
+      await purgeSessionRecordings(session.id, "manual", currentAttempt(session))
+        .catch((err) => console.error("[live] earlier parts not deleted", err));
+    }
+  }
 
   const interviewer = agency.interviewer;
   const runtime = resolveAgencyVisioRuntime(interviewer);
@@ -59,6 +85,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
   let tavusFallbackNotice: string | null = null;
   if (wantVideo && runtime.useTavusFull && runtime.faceId) {
     try {
+      const callback = tavusCallback();
       const tavus = await createTavusInterviewSession({
         mode: "full",
         job: brief,
@@ -66,7 +93,15 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
         faceId: runtime.faceId,
         faceCatalog: "agency",
         resume: session.status === "in_progress" ? session.memory : undefined,
+        callback,
+        recorded,
       });
+      if (callback) {
+        await linkConversation({
+          conversation_id: tavus.conversation_id, session_id: session.id, agency_id: session.agency_id,
+          attempt_number: currentAttempt(session), created_at: new Date().toISOString(),
+        }).catch((err) => console.error("[live] exact transcript will be missing", err));
+      }
       await markStarted(token, "avatar", "gemini");
       return Response.json({
         engine: "tavus_full",
@@ -111,6 +146,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
         persona,
         voice,
         resume: resumed ? session.memory : undefined,
+        recorded,
       });
       await markStarted(token, "audio", "gemini");
       return Response.json({
@@ -136,6 +172,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
       persona,
       voice,
       resume: resumed ? session.memory : undefined,
+      recorded,
     });
     await markStarted(token, "audio", "gemini");
     return Response.json({

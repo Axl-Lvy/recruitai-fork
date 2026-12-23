@@ -84,6 +84,8 @@ export const env = {
   tavusAllowProduction: () => flag("TAVUS_ALLOW_PRODUCTION", false),
   tavusFullPalId: () => read("TAVUS_FULL_PAL_ID"),
   tavusEchoPalId: () => read("TAVUS_ECHO_PAL_ID"),
+  /** Signs the transcript that Tavus sends back. Without it, times are approximate. */
+  tavusCallbackSecret: () => read("TAVUS_CALLBACK_SECRET"),
   /** Default stock face when lab cookie has none. */
   tavusDefaultFaceId: () => read("TAVUS_DEFAULT_FACE_ID") ?? "r4b03c679d42",
 
@@ -99,6 +101,20 @@ export const env = {
   persistMockDb: () => !process.env.VERCEL && flag("MOCK_DB_PERSIST", true),
   /** Public app origin for absolute branding URLs (e.g. https://siveva.com). */
   publicAppUrl: () => read("PUBLIC_APP_URL", "NEXT_PUBLIC_APP_URL"),
+
+  // --- Interview videos (any S3-compatible provider) ---
+  /** Undefined unless every setting is present: the app then offers no recording in production. */
+  replayStorage: () => {
+    const endpoint = read("REPLAY_S3_ENDPOINT");
+    const region = read("REPLAY_S3_REGION");
+    const bucket = read("REPLAY_S3_BUCKET");
+    const accessKeyId = read("REPLAY_S3_ACCESS_KEY_ID");
+    const secretAccessKey = read("REPLAY_S3_SECRET_ACCESS_KEY");
+    if (!endpoint || !region || !bucket || !accessKeyId || !secretAccessKey) return undefined;
+    return { endpoint, region, bucket, accessKeyId, secretAccessKey };
+  },
+  /** Protects the daily cleanup route. Without it, the route answers 401. */
+  cronSecret: () => read("CRON_SECRET"),
 
   // --- Accounts ---
   sessionSecret: () => read("SESSION_SECRET"),

@@ -1,11 +1,13 @@
 // Pure helpers shared by both stores (local demo store and Supabase). No I/O here.
 import type {
   Agency, AgencyBranding, CandidateSessionPayload, InterviewConfig, InterviewSession, InterviewerSettings, Job,
+  TranscriptTurn,
 } from "@/lib/db/types";
 import { withBranding } from "@/lib/branding";
 import { env } from "@/lib/env";
 import { DEFAULT_PERSONA, renderDisclosure } from "@/lib/interview/prompt";
 import { toJobBrief, type JobBrief } from "@/lib/job";
+import { recordingAvailable } from "@/lib/recording/policy";
 import {
   agencyFaceById,
   defaultAgencyTavusFaceId,
@@ -92,6 +94,11 @@ export function normalizeSession(row: InterviewSession): InterviewSession {
   };
 }
 
+export const UNTIMED = { started_at: null, duration_seconds: null, conversation_id: null };
+
+/** Turns written before exact times existed get neutral values. */
+export const withTiming = (row: TranscriptTurn): TranscriptTurn => ({ ...UNTIMED, ...row });
+
 /** Defaults for new interview rows (recruiter review fields). */
 export const SESSION_REVIEW_DEFAULTS = {
   recruiter_status: "to_review" as const,
@@ -144,7 +151,7 @@ export function candidatePayloadOf(
   ctx: SessionContext,
   experience: Omit<CandidateSessionPayload["experience"], "persona_name">,
 ): CandidateSessionPayload {
-  const { session, brief, agency, config } = ctx;
+  const { session, job, brief, agency, config } = ctx;
   const persona = agency.interviewer.persona_name;
   return {
     token: session.token,
@@ -159,6 +166,7 @@ export function candidatePayloadOf(
     },
     branding: agency.branding,
     ai_disclosure: renderDisclosure(config.ai_disclosure, persona),
+    recording_available: recordingAvailable(job),
     experience: { persona_name: persona, ...experience },
   };
 }
