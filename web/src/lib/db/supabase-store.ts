@@ -22,7 +22,7 @@ import { env } from "@/lib/env";
 import type { CandidateIdentity } from "@/lib/interview/greeting";
 import { applyFact, emptyMemory, type CandidateMemory, type FactInput } from "@/lib/interview/memory";
 import { AI_DISCLOSURE_TEMPLATE, DEFAULT_PERSONA } from "@/lib/interview/prompt";
-import { buildReportWithTranscriptEnrichment } from "@/lib/interview/report-memory";
+import { buildReportWithTranscriptEnrichment, fillEmptyReport } from "@/lib/interview/report-memory";
 import { reportDeclaredEmpty } from "@/lib/interview/report";
 import { getDemoJobFacts, type JobFacts } from "@/lib/job";
 import { syncPromptPackJobs as runPromptPackSync } from "@/lib/db/sync-prompt-pack-jobs";
@@ -842,35 +842,20 @@ export async function enrichSparseSessionReports(agencyId: string, sessionId: st
   const brief = jobBrief(job);
   const reports = await listReports(sessionId);
   let updated = 0;
-  let latestMemory = session.memory;
 
   for (const report of reports) {
     if (!reportDeclaredEmpty(report.content)) continue;
-    const attempt = report.attempt_number ?? 1;
-    const turns = await getTranscript(sessionId, attempt);
-    if (!turns.some((t) => t.role === "candidate" && t.text.trim())) continue;
-
-    const { content, memory, fromTranscript } = await buildReportWithTranscriptEnrichment({
-      session: { ...session, memory: latestMemory, end_reason: session.end_reason ?? report.content.end_reason },
-      job: brief,
-      turns,
-      endReason: (session.end_reason ?? report.content.end_reason ?? "completed") as EndReason,
-      transcriptTurns: turns.length,
-    });
-    if (!fromTranscript || reportDeclaredEmpty(content)) continue;
-
+    const turns = await getTranscript(sessionId, report.attempt_number);
+    const filled = await fillEmptyReport(session, brief, report, turns);
+    if (!filled) continue;
     const { error } = await sb()
       .from("reports")
-      .update({ content })
+      .update({ content: filled.content })
       .eq("id", report.id)
       .eq("agency_id", agencyId);
     if (error) throw new Error(error.message);
-    latestMemory = memory;
+    if (filled.sessionMemory) await patchSession(sessionId, { memory: filled.sessionMemory });
     updated += 1;
-  }
-
-  if (updated > 0) {
-    await patchSession(sessionId, { memory: latestMemory });
   }
   return updated;
 }

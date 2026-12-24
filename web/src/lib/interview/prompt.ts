@@ -13,7 +13,7 @@ export const DEFAULT_PERSONA = "Camille";
  * follows the interviewer chosen by the agency.
  */
 export const AI_DISCLOSURE_TEMPLATE =
-  "Vous allez échanger avec {persona}, une IA, et non avec une personne réelle : sa voix et son visage en visio sont générés par ordinateur. L'IA pose quelques questions sur votre expérience et vos disponibilités. Elle ne note pas, ne classe pas et ne décide rien : une personne de l'agence lit le compte rendu. Le texte de la conversation est conservé. La vidéo n'est enregistrée que si vous l'acceptez.";
+  "Vous allez échanger avec {persona}, une IA, et non avec une personne réelle : sa voix et son visage en visio sont générés par ordinateur. L'IA pose quelques questions sur votre expérience et vos disponibilités. Après l'entretien, une IA résume vos réponses pour le recruteur, avec une appréciation par critère du poste : ni note globale, ni classement, ni décision automatique, ni analyse des émotions, du visage ou du ton de la voix. Une personne de l'agence lit le compte rendu et décide. Le texte de la conversation est conservé. La vidéo n'est enregistrée que si vous l'acceptez.";
 
 export const renderDisclosure = (template: string, persona: string) =>
   template.replaceAll("{persona}", persona.trim() || DEFAULT_PERSONA);
@@ -100,12 +100,13 @@ export function recordingNote(recorded: boolean): string {
   return `
 
 ## Enregistrement
-Cette section a priorité sur toute autre indication au sujet de l'enregistrement.
+Cette section a priorité sur toute autre indication au sujet de l'enregistrement et de l'évaluation.
 ${
     recorded
       ? "La vidéo de cet entretien, image et son, est enregistrée avec l'accord du candidat. Le recruteur peut la revoir. Elle est supprimée après 60 jours au plus, ou à la clôture du poste. Le candidat peut demander sa suppression à tout moment."
       : "La vidéo de cet entretien n'est pas enregistrée, ni l'image ni le son. Seul le texte de la conversation est conservé."
   }
+Après l'appel, une IA résume les réponses pour le recruteur avec une appréciation par critère du poste, sans note globale ni décision automatique. Le débit, la longueur des réponses, les hésitations et le temps de réflexion sont mesurés à titre indicatif et ne comptent dans aucun critère.
 N'en parle que si le candidat pose la question. Réponds alors simplement et exactement.`;
 }
 

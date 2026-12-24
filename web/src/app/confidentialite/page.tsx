@@ -12,7 +12,8 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Le texte de la conversation entre le candidat et l’intervieweur IA, et les informations déclarées par le candidat (expérience, disponibilité, créneau, attente salariale, questions), avec ses propres mots.",
       "La vidéo de l’entretien, image et son, seulement si le candidat l’accepte avant l’appel et active sa caméra. Le choix du candidat est conservé avec sa date.",
-      "Une analyse du texte pour aider le recruteur à relire : un résumé, les sujets abordés et les points à vérifier, avec les citations du candidat.",
+      "Une analyse du texte par une IA pour aider le recruteur à relire : un résumé, les sujets abordés, les points à vérifier et une appréciation pour chacun des quatre critères du poste (pertinence métier, précision, exemples concrets, cohérence avec les attendus), avec les citations du candidat.",
+      "Les appréciations qu’un recruteur a modifiées et ses notes sur l’entretien.",
       "La civilité, le nom, le prénom et l’e-mail du candidat, saisis par le recruteur pour l’inviter et pour que l’intervieweur le salue correctement.",
     ],
   },
@@ -20,7 +21,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "Ce qui n’est pas conservé",
     body: [
       "Sans l’accord du candidat, ou sans caméra, ni l’image ni le son de l’entretien ne sont enregistrés. L’entretien se déroule de la même façon.",
-      "L’image du candidat n’est jamais analysée : ni visage, ni expression, ni émotion.",
+      "L’image et le ton de la voix du candidat ne sont jamais analysés : ni visage, ni expression, ni posture, ni émotion, ni personnalité.",
     ],
   },
   {
@@ -45,7 +46,8 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Ce que l’IA ne fait pas",
     body: [
-      "Elle ne note pas, ne classe pas, ne compare pas les candidats et ne prend aucune décision. Les champs de score, de classement et de recommandation sont vides par conception.",
+      "Elle ne donne pas de note globale, ne classe pas, ne compare pas les candidats, ne recommande personne et ne prend aucune décision. Un recruteur lit l’analyse, peut changer chaque appréciation, et décide.",
+      "Elle ne tire aucune conclusion du débit de parole, de la longueur des réponses, des hésitations ou du temps de réflexion. Ces mesures, calculées à partir du texte et des horaires de la transcription, sont montrées au recruteur à titre indicatif et ne comptent dans aucun critère.",
       "Elle ne pose pas de question sur l’âge, l’origine, la santé, la situation familiale ou les papiers.",
       "Elle se présente comme une IA, et le dit si on lui demande.",
     ],

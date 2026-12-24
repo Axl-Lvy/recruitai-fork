@@ -19,7 +19,7 @@ import { readDurableBag, writeDurableBag } from "@/lib/db/persist";
 import { agencyAdminId, canSetRecruiterRole, withRole } from "@/lib/auth/permissions";
 import type {
   Agency, AgencyBranding, AgencyInvite, EndReason, InterviewConfig, InterviewEngineKind,
-  InterviewMode, InterviewRecording, InterviewSession, InterviewerSettings, Job, JobStatus, Recruiter,
+  InterviewMode, InterviewRecording, InterviewReview, InterviewSession, InterviewerSettings, Job, JobStatus, Recruiter,
   RecruiterRole, RecordingConsent, Report, SupportTicket, SupportTicketAdminRow, SupportTicketCategory,
   TavusConversationLink, TranscriptRole, TranscriptTurn,
   UpdateRecruiterRoleResult,
@@ -28,8 +28,8 @@ import { env } from "@/lib/env";
 import type { CandidateIdentity } from "@/lib/interview/greeting";
 import { applyFact, emptyMemory, type CandidateMemory, type FactInput } from "@/lib/interview/memory";
 import { AI_DISCLOSURE_TEMPLATE, DEFAULT_PERSONA } from "@/lib/interview/prompt";
-import { buildReport, reportDeclaredEmpty } from "@/lib/interview/report";
-import { buildReportWithTranscriptEnrichment } from "@/lib/interview/report-memory";
+import { buildReport } from "@/lib/interview/report";
+import { buildReportWithTranscriptEnrichment, fillEmptyReport } from "@/lib/interview/report-memory";
 import { formatFrDate, getDemoJobFacts, nextMonday, toJobBrief, type JobFacts } from "@/lib/job";
 import { syncPromptPackJobs as runPromptPackSync } from "@/lib/db/sync-prompt-pack-jobs";
 import {
@@ -55,6 +55,7 @@ interface Store {
   recordings: InterviewRecording[];
   recording_consents: RecordingConsent[];
   tavus_conversations: TavusConversationLink[];
+  interview_reviews: InterviewReview[];
 }
 
 const storeFile = () => dataFile("store.json");
@@ -101,6 +102,7 @@ function load(): Store | null {
   store.recordings ??= [];
   store.recording_consents ??= [];
   store.tavus_conversations ??= [];
+  store.interview_reviews ??= [];
   return store;
   } catch {
     return null;
@@ -174,7 +176,7 @@ function seed(): Store {
     support_tickets: [],
     agencies: [agency], recruiters: [recruiter], jobs: [job], interview_configs: [config],
     sessions: [], transcripts: [], reports: [],
-    recordings: [], recording_consents: [], tavus_conversations: [],
+    recordings: [], recording_consents: [], tavus_conversations: [], interview_reviews: [],
   };
   seedSyntheticCandidates(store, job, config);
   return store;
@@ -579,6 +581,7 @@ async function deleteJobs(agencyId: string, jobIds: string[]): Promise<void> {
   store.interview_configs = store.interview_configs.filter((c) => !(c.agency_id === agencyId && drop.has(c.job_id)));
   store.sessions = store.sessions.filter((s) => !(s.agency_id === agencyId && drop.has(s.job_id)));
   store.recordings = store.recordings.filter((r) => !(r.agency_id === agencyId && drop.has(r.job_id)));
+  store.interview_reviews = store.interview_reviews.filter((r) => store.sessions.some((s) => s.id === r.session_id));
   save();
 }
 
@@ -814,6 +817,7 @@ export async function deleteSession(agencyId: string, id: string): Promise<boole
   store.recordings = store.recordings.filter((r) => r.session_id !== id);
   store.recording_consents = store.recording_consents.filter((c) => c.session_id !== id);
   store.tavus_conversations = store.tavus_conversations.filter((c) => c.session_id !== id);
+  store.interview_reviews = store.interview_reviews.filter((r) => r.session_id !== id);
   save();
   return true;
 }
@@ -1028,32 +1032,19 @@ export async function enrichSparseSessionReports(agencyId: string, sessionId: st
   if (!session || !job) return 0;
   const brief = jobBrief(job);
   let updated = 0;
-  let latestMemory = session.memory;
 
   for (const report of store.reports.filter((r) => r.session_id === sessionId)) {
-    if (!reportDeclaredEmpty(report.content)) continue;
     const attempt = report.attempt_number ?? 1;
     const turns = store.transcripts.filter(
       (t) => t.session_id === sessionId && (t.attempt_number ?? 1) === attempt,
     );
-    if (!turns.some((t) => t.role === "candidate" && t.text.trim())) continue;
-
-    const { content, memory, fromTranscript } = await buildReportWithTranscriptEnrichment({
-      session: { ...session, memory: latestMemory, end_reason: session.end_reason ?? report.content.end_reason },
-      job: brief,
-      turns,
-      endReason: (session.end_reason ?? report.content.end_reason ?? "completed") as EndReason,
-      transcriptTurns: turns.length,
-    });
-    if (!fromTranscript || reportDeclaredEmpty(content)) continue;
-    report.content = content;
-    latestMemory = memory;
+    const filled = await fillEmptyReport(session, brief, { ...report, attempt_number: attempt }, turns);
+    if (!filled) continue;
+    report.content = filled.content;
+    if (filled.sessionMemory) session.memory = filled.sessionMemory;
     updated += 1;
   }
 
-  if (updated > 0) {
-    session.memory = latestMemory;
-    save();
-  }
+  if (updated > 0) save();
   return updated;
 }

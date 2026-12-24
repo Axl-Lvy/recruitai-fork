@@ -3,6 +3,7 @@ import type { JobFacts } from "@/lib/job";
 import type { Civility } from "@/lib/interview/greeting";
 import type { CandidateMemory } from "@/lib/interview/memory";
 import type { InterviewAnalysis } from "@/lib/interview/analysis";
+import type { CriteriaReview } from "@/lib/interview/criteria";
 import type { InterviewReport } from "@/lib/interview/report";
 import type { RecruiterSessionStatus, SessionNextAction } from "@/lib/db/session-review";
 
@@ -236,6 +237,20 @@ export interface TavusConversationLink {
   attempt_number: number;
   created_at: Timestamp;
   transcript_received_at: Timestamp | null;
+}
+
+/** What a recruiter added to the analysis of one attempt. Never set by the AI, never shown to the candidate. */
+export interface InterviewReview {
+  session_id: Uuid;
+  agency_id: Uuid;
+  attempt_number: number;
+  /** Only the levels that a recruiter chose. */
+  criteria: CriteriaReview; // jsonb
+  notes: string;
+  /** Grows with each save of the notes, not with a change of level. 0 = never saved. */
+  notes_version: number;
+  updated_by: Uuid | null;
+  updated_at: Timestamp;
 }
 
 /** What the public candidate page is allowed to see. */
