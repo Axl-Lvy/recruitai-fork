@@ -1,7 +1,7 @@
 // Single entry point for data: mock (default), private Postgres (DATABASE_URL), or Supabase Cloud.
 import "server-only";
 import { supabaseConfigured } from "@/lib/db/client";
-import { candidatePayloadOf, dashboardOf, readJob } from "@/lib/db/helpers";
+import { candidatePayloadOf, dashboardOf, readJob, withoutWrittenRules } from "@/lib/db/helpers";
 import * as mock from "@/lib/db/mock";
 import { databaseConfigured } from "@/lib/db/pg";
 import * as postgres from "@/lib/db/postgres-store";
@@ -74,11 +74,27 @@ async function withoutVideosWhenClosed(job: Job | null): Promise<Job | null> {
   return job;
 }
 
+/**
+ * The first import let the model write the base rules. An imported job that waited for its approval, or that
+ * was refused (closed), loses them when it opens. A job that is already open keeps what it runs with.
+ */
+async function opening(agencyId: string, id: string): Promise<Job | null> {
+  const job = await store().getJob(agencyId, id);
+  return job && job.status !== "open" && job.facts.job_origin === "brief_import" ? job : null;
+}
+
 /** Closing a job also deletes its videos. */
-export const upsertJob: StoreApi["upsertJob"] = async (...a) => withoutVideosWhenClosed(await store().upsertJob(...a));
+export const upsertJob: StoreApi["upsertJob"] = async (agencyId, input) => {
+  const opened = input.id && input.status === "open" && (await opening(agencyId, input.id));
+  const facts = opened ? withoutWrittenRules(input.facts) : input.facts;
+  return withoutVideosWhenClosed(await store().upsertJob(agencyId, { ...input, facts }));
+};
 /** Closing a job also deletes its videos. */
-export const setJobStatus: StoreApi["setJobStatus"] = async (...a) =>
-  withoutVideosWhenClosed(await store().setJobStatus(...a));
+export const setJobStatus: StoreApi["setJobStatus"] = async (agencyId, id, status) => {
+  const opened = status === "open" && (await opening(agencyId, id));
+  if (opened) return store().upsertJob(agencyId, { id, facts: withoutWrittenRules(opened.facts), status });
+  return withoutVideosWhenClosed(await store().setJobStatus(agencyId, id, status));
+};
 export const publicDemoJob: StoreApi["publicDemoJob"] = (...a) => store().publicDemoJob(...a);
 
 // Interviews, recruiter side

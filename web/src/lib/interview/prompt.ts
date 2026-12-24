@@ -4,6 +4,7 @@ import type { JobBrief } from "@/lib/job";
 import { jobSheet } from "@/lib/job-sheet";
 import { voiceGender } from "@/lib/interview/voices";
 import { jobPack } from "@/lib/prompt-packs/registry";
+import { storedOpening } from "@/lib/prompt-packs/sections";
 
 export const DEFAULT_PERSONA = "Camille";
 
@@ -51,7 +52,7 @@ export function buildOpeningLine(
 ): string {
   const pack = jobPack(job);
   if (pack) {
-    const template = job.prompt_overrides?.opening_template?.trim() || pack.openingTemplate;
+    const template = storedOpening(job.prompt_overrides?.opening_template) ?? pack.openingTemplate;
     return personalizeOpening(template.replaceAll("{persona}", persona.trim() || "Audrey"), candidate);
   }
   const title = spokenTitle(job);

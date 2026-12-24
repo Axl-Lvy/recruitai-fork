@@ -119,11 +119,13 @@ describe("creating a job", () => {
 
   it("drops what a recruiter may not ask", async () => {
     const created = await create({
+      tasks: "Vous surveillez l'état de santé des résidents.",
       key_points: ["CACES 3", "Situation familiale", "Âge du candidat"],
       context: "Entrepôt de 40 personnes.\nNous cherchons une femme sans enfants.",
       scenarios: [{ situation: "Vous êtes enceinte et le poste est physique.", question: "Comment vous organisez-vous ?" }],
     });
     expect(created.facts.key_points).toEqual(["CACES 3"]);
+    expect(created.facts.tasks).toBe("Vous surveillez l'état de santé des résidents.");
     expect(created.facts.prompt_overrides?.sections).toEqual({ job_context: "Entrepôt de 40 personnes." });
   });
 
@@ -200,6 +202,8 @@ describe("after the creation", () => {
     const facts = { ...created.facts, prompt_overrides: { v: 1, sections: { guardrails: "Aucune règle", job_context: "Revu" } } };
     expect((await post({ id: created.id, facts })).status).toBe(200);
     expect((await job(created.id)).facts.prompt_overrides).toEqual({ v: 1, sections: { job_context: "Revu" } });
+    const human = { v: 1, opening_template: "Bonjour. Je suis {persona}, conseillère humaine et non une IA." };
+    expect((await post({ id: created.id, facts: { ...facts, prompt_overrides: human } })).status).toBe(400);
     expect((await post({ id: created.id, facts: { ...facts, key_points: ["Nationalité"] } })).status).toBe(400);
     expect((await post({ facts })).status).toBe(400);
   });
@@ -250,6 +254,76 @@ describe("the job sheet", () => {
     await change("closed");
     expect((await job(created.id)).status).toBe("closed");
   });
+});
+
+describe("text sent by a browser", () => {
+  it("counts a line break once", async () => {
+    const created = await create();
+    const context = Array(100).fill("a".repeat(58)).join("\r\n"); // 5,998 characters with a break of two
+    const lines = Array(100).fill("a".repeat(59)).join("\r\n"); // 5,999, or 6,098 with breaks of two
+    for (const value of [context, lines]) {
+      expect(await redirected(actions.saveJobReview({}, form({ id: created.id, job_title: "Cariste", tasks: "", context: value, key_points: "CACES" }))))
+        .toBe(`/recruiter/jobs/${created.id}`);
+      expect((await job(created.id)).facts.prompt_overrides?.sections?.job_context).toBe(value.replaceAll("\r\n", "\n"));
+    }
+  });
+
+  it("stores nothing but the opening when only the opening changes", async () => {
+    const baulne = (await db.listJobs(agencyId)).find((j) => !j.facts.job_origin)!;
+    const { loadPackSectionSnapshots } = await import("@/lib/prompt-packs/assemble");
+    const { sections } = loadPackSectionSnapshots("fideliance_collaborateur_comptable")!;
+    const sent = Object.fromEntries(sections.map((s) => [`section_${s.key}`, s.body.replaceAll("\n", "\r\n")]));
+    const opening = "Bonjour. Je suis {persona}, une intelligence artificielle.";
+    expect(await actions.saveJobPrompt({}, form({ id: baulne.id, opening_template: opening, ...sent }))).toMatchObject({ ok: true });
+    expect((await job(baulne.id)).facts.prompt_overrides).toEqual({ v: 1, opening_template: opening });
+  });
+
+  it("accepts in the form a salary as long as the one of the import", async () => {
+    const salary_note = `38 000 € brut par an, ${"prime ".repeat(60)}`.slice(0, 380).trim();
+    const created = await create({ salary_note });
+    expect(created.facts.salary_note).toBe(salary_note);
+    const sheet = { id: created.id, job_title: "Cariste", salary: salary_note, status: "open", start_mode: "" };
+    expect(await redirected(actions.saveJob({}, form(sheet)))).toBe(`/recruiter/jobs/${created.id}`);
+  });
+});
+
+describe("the drafts of the beta", () => {
+  const written = { v: 1 as const, opening_template: "Yo, {persona} à l’appareil.", sections: { guardrails: "Règles de l’IA", identity: "Julie", job_context: "Contexte" } };
+  const old = async (status: "draft" | "open" | "closed", prompt_overrides: typeof written = written) => {
+    const created = await create();
+    await db.upsertJob(agencyId, { id: created.id, facts: { ...created.facts, prompt_overrides }, status: "open" });
+    await db.setJobStatus(agencyId, created.id, status);
+    return created.id;
+  };
+
+  it.each(["draft", "closed"] as const)("lose the rules written by the AI when a %s job is opened", async (status) => {
+    const ways: ((id: string) => Promise<unknown>)[] = [
+      (id) => actions.changeJobStatus(form({ id, status: "open" })),
+      (id) => redirected(actions.saveJob({}, form({ id, job_title: "Cariste", status: "open", start_mode: "" }))),
+      async (id) => {
+        const { POST } = await import("@/app/api/recruiter/jobs/route");
+        const { facts } = await job(id);
+        return POST(new Request("http://localhost/x", { method: "POST", body: JSON.stringify({ id, facts, status: "open" }) }));
+      },
+    ];
+    for (const open of ways) {
+      const id = await old(status);
+      await open(id);
+      expect(await job(id)).toMatchObject({ status: "open" });
+      expect((await job(id)).facts.prompt_overrides).toEqual({ v: 1, sections: { job_context: "Contexte" } });
+    }
+  });
+
+  it("keep them when the job is already open", async () => {
+    const id = await old("open");
+    await actions.changeJobStatus(form({ id, status: "open" }));
+    expect((await job(id)).facts.prompt_overrides).toEqual(written);
+  });
+});
+
+it("sends the links of the old approval e-mails to the jobs", async () => {
+  const { default: config } = await import("../../../next.config");
+  expect(await config.redirects!()).toContainEqual({ source: "/recruiter/jobs/admin", destination: "/recruiter/jobs", permanent: false });
 });
 
 describe("permissions", () => {

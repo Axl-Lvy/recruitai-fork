@@ -4,7 +4,7 @@ import { canManageJobs } from "@/lib/auth/permissions";
 import { getJob, listJobs, upsertJob } from "@/lib/db";
 import { parseKeyPoints } from "@/lib/interview/key-points";
 import { jobFactsSchema } from "@/lib/job";
-import { withLockedSections } from "@/lib/prompt-packs/sections";
+import { checkedOverrides } from "@/lib/prompt-packs/sections";
 
 const bodySchema = z.object({
   id: z.string().optional(),
@@ -35,6 +35,8 @@ export async function POST(req: Request) {
   const agencyId = auth.recruiter.agency.id;
   const existing = await getJob(agencyId, id);
   if (!existing) return fail("Poste introuvable.", 404);
+  const checked = checkedOverrides(facts.prompt_overrides, existing.facts.prompt_overrides);
+  if ("error" in checked) return fail(checked.error, 400);
   const job = await upsertJob(agencyId, {
     id,
     status,
@@ -42,7 +44,7 @@ export async function POST(req: Request) {
       ...facts,
       // The agency name on the sheet always comes from the account, and the base rules from us.
       agency: auth.recruiter.agency.name,
-      prompt_overrides: withLockedSections(facts.prompt_overrides, existing.facts.prompt_overrides),
+      prompt_overrides: checked.overrides,
     },
   });
   return job ? Response.json({ job }) : fail("Poste introuvable.", 404);

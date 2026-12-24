@@ -76,10 +76,13 @@ export const LOCKED_SECTION_KEYS: readonly PromptSectionKey[] = [
 ];
 export const isLockedSection = (key: PromptSectionKey) => LOCKED_SECTION_KEYS.includes(key);
 
+/** Browsers send two characters for a line break. The other ones also start a line for a model. */
+const LINE_BREAK = /\r\n?|[\u000b\f\u0085\u2028\u2029]/g;
+
 const sectionBodySchema = z
   .string()
   .max(80_000, "Section trop longue (80 000 caractères max).")
-  .transform((s) => s.replace(/\u0000/g, "").trim());
+  .transform((s) => s.replace(/\u0000/g, "").replace(LINE_BREAK, "\n").trim());
 
 /** Persisted on job.facts — only known keys, versioned. */
 export const promptOverridesSchema = z
@@ -135,11 +138,52 @@ export function withLockedSections(next: unknown, stored: unknown): PromptOverri
   return sanitizePromptOverrides({ v: 1, opening_template: wanted?.opening_template, sections });
 }
 
-/** The interviewer must give its name and say that it is an AI, whatever else the opening says. */
-export function openingError(opening: string): string | null {
+const MAX_OPENING = 600;
+const AI = "(?:intelligence artificielle|IA)(?![\\p{L}\\p{N}])";
+/** « {persona}, votre assistante de recrutement IA » or « une intelligence artificielle nommée {persona} ». */
+const SAYS_AI = new RegExp(
+  `\\{persona\\}[,.]? (?:(?:et )?je suis )?(?:l['’]|(?:une?|votre|notre) )(?:(?:assistant|agent|recruteu|intervieweu)\\p{L}* (?:(?:de|d['’]|en|du) ?\\p{L}+ )?)?${AI}` +
+    `|${AI}[ ,]+(?:nommée?|appelée?|qui s['’]appelle|du nom de) \\{persona\\}`, "iu",
+);
+/** « non une IA », « je ne suis pas vraiment une IA ». */
+const DENIES_AI = new RegExp(`(?<!\\p{L})(?:non|pas|ni|jamais|sans|aucune?)(?: [^\\s,.;:!?]+){0,3}? (?:[ld]['’])?${AI}`, "iu");
+/** « une vraie personne », « recruteuse humaine », and not « à taille humaine » or « non un humain ». */
+const HUMAN = new RegExp(
+  "(?<!(?<!\\p{L})(?:non|pas|ni) (?:une? )?(?:\\p{L}+ )?)" +
+    "(?:(?:(?<!\\p{L})(?:être|personne|une?|suis|bien)|\\p{L}(?:eur|euse|ère|ier|ante?|iste|trice)|,) humaine?s?(?!\\p{L})" +
+    "|(?<!\\p{L})vraie? (?:personne|recruteu|conseill)|personne réelle|en chair et en os)", "iu",
+);
+
+const hidesAi = (opening: string) => DENIES_AI.test(opening) || HUMAN.test(opening);
+const oneLine = (text: string) => text.replace(LINE_BREAK, " ").replace(/\s+/g, " ").trim();
+
+/** The interviewer must give its name and say that it is an AI. An opening is a sentence to say, not a set of rules. */
+export function openingError(raw: string): string | null {
+  const opening = oneLine(raw);
+  if (opening.length > MAX_OPENING) return `L’ouverture est trop longue : ${MAX_OPENING} caractères au plus.`;
+  if (/[«»]|(?:^|\s)#{1,6}\s|\[\d+\]|-{3,}/.test(opening)) return "L’ouverture ne doit contenir ni titre ni guillemets « ».";
   if (!opening.includes("{persona}")) return "L’ouverture doit contenir {persona}, le prénom de l’intervieweur.";
-  if (!/intelligence artificielle|\bIA\b/.test(opening)) return "L’ouverture doit dire que l’intervieweur est une intelligence artificielle.";
+  if (hidesAi(opening)) return "L’ouverture ne peut pas nier que l’intervieweur est une intelligence artificielle, ni le présenter comme un humain.";
+  if (!SAYS_AI.test(opening)) return "L’ouverture doit dire que l’intervieweur est une intelligence artificielle, par exemple « Je suis {persona}, une intelligence artificielle ».";
   return null;
+}
+
+/** An opening saved before the checks: on one line, without what could end the sentence to say. null when it hides the AI. */
+export function storedOpening(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const opening = oneLine(raw).replace(/[«»]|(?:^|\s)#{1,6}(?=\s)|\[\d+\]|-{3,}/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_OPENING);
+  return hidesAi(opening) ? null : opening || null;
+}
+
+/** The one check for what an agency sends, from the form or the API. What was stored before the checks can stay. */
+export function checkedOverrides(next: unknown, stored: unknown): { overrides: PromptOverridesV1 | undefined } | { error: string } {
+  const overrides = withLockedSections(next, stored);
+  const opening = overrides?.opening_template;
+  const before = sanitizePromptOverrides(stored)?.opening_template;
+  // The editor shows a stored opening as it is spoken.
+  if (!opening || opening === before || opening === storedOpening(before)) return { overrides };
+  const error = openingError(opening);
+  return error ? { error } : { overrides: { ...overrides, opening_template: oneLine(opening) } };
 }
 
 export function sectionDef(key: PromptSectionKey) {

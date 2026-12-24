@@ -10,10 +10,11 @@ import { formatEur } from "@/lib/format";
 import { BriefError, generateJobFromBrief, type GenerateJobFromBriefInput } from "@/lib/interview/generate-job-from-brief";
 import { parseKeyPoints } from "@/lib/interview/key-points";
 import { isIsoDate, jobFactsSchema, type JobFacts } from "@/lib/job";
+import { MAX_SALARY_NOTE } from "@/lib/job-limits";
 import { loadPackSectionSnapshots } from "@/lib/prompt-packs/assemble";
 import { jobPack } from "@/lib/prompt-packs/registry";
 import {
-  isLockedSection, openingError, withLockedSections, type PromptSectionKey,
+  checkedOverrides, isLockedSection, withLockedSections, type PromptSectionKey,
 } from "@/lib/prompt-packs/sections";
 import { rateLimit } from "@/lib/rate-limit";
 
@@ -21,7 +22,7 @@ const titleSchema = z.string().min(2, "Donnez un intitulé au poste.").max(120, 
 const optional = (max: number) => z.string().max(max, `${max} caractères au plus.`).transform((v) => v || null);
 
 /** « 12,50 » is an hourly rate. Anything else is kept as it is written: « 38 000 € brut par an ». */
-const salarySchema = z.string().max(200, "200 caractères au plus.").transform((value, ctx) => {
+const salarySchema = z.string().max(MAX_SALARY_NOTE, `${MAX_SALARY_NOTE} caractères au plus.`).transform((value, ctx) => {
   if (!value) return { hourly: null, note: null };
   const amount = value.match(/^(\d+(?:[.,]\d+)?)\s*(?:€|euros?)?\s*(?:(?:\/|par|de l['’])\s*h(?:eure)?)?$/i);
   if (!amount) return { hourly: null, note: value };
@@ -63,7 +64,7 @@ const withTitle = (facts: JobFacts, title: string): JobFacts =>
 
 /** The PDF or the pasted text, depending on what the form shows. */
 async function briefOf(formData: FormData): Promise<Pick<GenerateJobFromBriefInput, "text" | "pdf">> {
-  if (formData.get("source") === "text") return { text: String(formData.get("brief_text") ?? "") };
+  if (formData.get("source") === "text") return { text: text(formData, "brief_text") };
   const file = formData.get("brief_pdf");
   if (!(file instanceof File) || file.size <= 0) throw new BriefError("Choisissez un fichier PDF.");
   return { pdf: { bytes: Buffer.from(await file.arrayBuffer()) } };
@@ -151,7 +152,7 @@ export async function saveJob(_previous: FormState, formData: FormData): Promise
     location: text(formData, "location"),
     contract: text(formData, "contract"),
     salary: text(formData, "salary"),
-    working_hours: String(formData.get("working_hours") ?? "").trim(),
+    working_hours: text(formData, "working_hours"),
     tasks: text(formData, "tasks"),
     experience: text(formData, "experience"),
     start_mode: startMode,
@@ -256,22 +257,21 @@ export async function saveJobPrompt(_previous: FormState, formData: FormData): P
 
   const values: Record<string, string> = {};
   const changed = (field: string, original: string) => {
-    values[field] = String(formData.get(field) ?? "");
-    const typed = values[field].trim();
+    const typed = (values[field] = text(formData, field));
     return typed && typed !== original.trim() ? typed : undefined;
   };
   const opening = formData.has("opening_template")
     ? changed("opening_template", snapshot.defaultOpeningTemplate)
     : stored?.opening_template;
-  const problem = opening && opening !== stored?.opening_template ? openingError(opening) : null;
-  if (problem) return { error: problem, values };
   const sections: Partial<Record<PromptSectionKey, string>> = {};
   for (const { key, defaultBody } of snapshot.sections) {
     if (isLockedSection(key)) continue;
     // A field that the page did not send is not a field that the recruiter emptied.
     sections[key] = formData.has(`section_${key}`) ? changed(`section_${key}`, defaultBody) : stored?.sections?.[key];
   }
-  if (!(await save(withLockedSections({ v: 1, opening_template: opening, sections }, stored)))) {
+  const checked = checkedOverrides({ v: 1, opening_template: opening, sections }, stored);
+  if ("error" in checked) return { error: checked.error, values };
+  if (!(await save(checked.overrides))) {
     return { error: "Enregistrement impossible.", values };
   }
   refresh();
