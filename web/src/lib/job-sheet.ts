@@ -43,5 +43,6 @@ export function missingInfoNote(job: JobBrief): string {
 ## Informations absentes de la fiche
 La fiche ne donne pas : ${missing.join(", ")}.
 Sauf si le contexte du poste le précise, tu n'as pas ces informations. N'en parle jamais de toi-même et ne dis pas que la fiche est incomplète.
-Si le candidat pose la question, réponds que tu n'as pas cette information et que le recruteur pourra lui répondre. Ne donne ni estimation, ni fourchette, ni exemple.`;
+Si le candidat pose la question, réponds que tu n'as pas cette information et que le recruteur pourra lui répondre. Ne donne ni estimation, ni fourchette, ni exemple.
+Cela n'empêche pas d'interroger le candidat sur ses propres attentes, sa disponibilité et son expérience.`;
 }

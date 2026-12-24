@@ -26,6 +26,8 @@ export interface InterviewReport {
   job: {
     agency: string; title: string; location: string | null; start_date: string | null; working_hours: string[];
     salary_gross_hourly_eur: number | null;
+    /** The salary as the agency wrote it. Absent from the reports written before it was kept. */
+    salary_note?: string | null;
   };
   declared: {
     name: ReportFact | null;
@@ -60,6 +62,7 @@ export function readReport(content: InterviewReport): InterviewReport {
       location: knownText(job.location),
       working_hours: (job.working_hours ?? []).filter(knownText),
       salary_gross_hourly_eur: salary,
+      salary_note: knownText(job.salary_note),
     },
     points_to_review: salary
       ? content.points_to_review
@@ -137,6 +140,7 @@ export function buildReport(input: {
       start_date: job.start_date,
       working_hours: job.working_hours,
       salary_gross_hourly_eur: job.salary_gross_hourly_eur,
+      salary_note: job.salary_note,
     },
     declared: {
       name: memory.name ? toFact(memory.name) : null,

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { TranscriptTurn } from "@/lib/db/types";
 import type { JobBrief } from "@/lib/job";
+import { jobSheet } from "@/lib/job-sheet";
 
 export interface AnalysisEvidence {
   turn_id: string;
@@ -145,7 +146,8 @@ Réponds avec :
   - kind "contradiction" : deux déclarations du candidat qui se contredisent, avec une citation de chacune.
   - statement : une phrase neutre et factuelle.
 
-Poste : ${job.job_title}, ${job.location}. Contrat : ${job.contract}. Tâches : ${job.tasks}. Expérience attendue : ${job.experience}.
+Fiche du poste :
+${jobSheet(job)}
 
 Sujets :
 ${keyPoints.map((label) => `- ${label}`).join("\n")}

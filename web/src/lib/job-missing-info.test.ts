@@ -7,7 +7,7 @@ import { buildInterviewCsv, buildInterviewExport, buildInterviewPdf } from "@/li
 import { applyFact, emptyMemory } from "@/lib/interview/memory";
 import { buildSystemInstruction } from "@/lib/interview/prompt";
 import { buildReport, readReport, type InterviewReport } from "@/lib/interview/report";
-import { answerJobQuestion, JOB_TOPICS, UNKNOWN_JOB_INFO } from "@/lib/interview/tools";
+import { answerJobQuestion, JOB_TOPICS, modelJobAnswer, UNKNOWN_JOB_INFO } from "@/lib/interview/tools";
 import { GENERATED_PACK_ID, getDemoJobFacts, jobFactsSchema, readJobFacts, toJobBrief, type JobFacts } from "@/lib/job";
 import { missingInfoNote } from "@/lib/job-sheet";
 import { TEST_LOGISTICS_FACTS } from "@/lib/job.test-fixture";
@@ -110,6 +110,26 @@ describe("what is spoken", () => {
     expect(missingInfoNote({ ...job, salary_note: "38 000 € brut par an" })).not.toContain("le salaire");
   });
 
+  it("does not forbid the questions about the candidate's own wishes", () => {
+    expect(missingInfoNote(job)).toMatch(/n'empêche pas[^.]*attentes[^.]*disponibilité/);
+  });
+
+  it("gives the model the context of the job for what the sheet does not say", () => {
+    const context = "Télétravail deux jours par semaine. Tickets restaurant.";
+    const withContext = toJobBrief({
+      ...bare, location: "Lyon", job_origin: "brief_import", prompt_pack_id: GENERATED_PACK_ID,
+      prompt_overrides: { v: 1, sections: { job_context: context } },
+    }, TODAY);
+    for (const topic of ["other", "salary", "hours"] as const) expect(modelJobAnswer(topic, withContext)).toContain(context);
+    expect(modelJobAnswer("other", withContext)).toContain("le recruteur pourra lui répondre");
+    expect(modelJobAnswer("location", withContext)).toBe("Le poste est à Lyon.");
+    // The context of a catalog job is in its pack.
+    expect(modelJobAnswer("other", toJobBrief(getDemoJobFacts()))).toContain("job_context");
+    expect(modelJobAnswer("other", job)).toBe(UNKNOWN_JOB_INFO);
+    // The scripted interviewer reads its answers aloud: it only gets the sheet.
+    expect(answerJobQuestion("other", withContext)).toBe(UNKNOWN_JOB_INFO);
+  });
+
   it("answers that the recruiter will know", () => {
     for (const topic of JOB_TOPICS.filter((t) => t !== "agency")) {
       expect(answerJobQuestion(topic, job)).toBe(UNKNOWN_JOB_INFO);
@@ -159,6 +179,15 @@ describe("reports and exports", () => {
     expect(read.points_to_review).toEqual(["Le candidat a posé des questions : à relire."]);
     expect(read.job).toMatchObject({ salary_gross_hourly_eur: null, working_hours: [], location: "Lyon" });
     expect(readReport(build(toJobBrief(TEST_LOGISTICS_FACTS, TODAY))).points_to_review).toHaveLength(2);
+  });
+
+  it("exports a salary that is not hourly", () => {
+    const content = build({ ...job, salary_note: "2 100 € brut par mois" });
+    expect(content.job.salary_note).toBe("2 100 € brut par mois");
+    const pdf = Buffer.from(buildInterviewPdf(session, asReport(content), [])).toString("latin1");
+    expect(pdf).toContain("2 100 ");
+    expect(pdf).toContain("brut par mois");
+    expect(readReport({ ...content, job: { ...content.job, salary_note: "Non renseigné" } }).job.salary_note).toBeNull();
   });
 
   it("prints a dash in the exports", () => {

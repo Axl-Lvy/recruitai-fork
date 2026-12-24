@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TranscriptTurn } from "@/lib/db/types";
 import { buildAnalysisPrompt, isStaleAnalysis, validateAnalysis } from "@/lib/interview/analysis";
-import { getDemoJobBrief } from "@/lib/job";
+import { getDemoJobBrief, jobFactsSchema, toJobBrief } from "@/lib/job";
 
 const turn = (seq: number, role: "agent" | "candidate", text: string, started_at: string | null = "2026-12-23T10:00:00.000Z"): TranscriptTurn => ({
   id: `t${seq}`, session_id: "s1", agency_id: "a1", attempt_number: 1, seq, role, text,
@@ -97,6 +97,11 @@ describe("validateAnalysis", () => {
 
 describe("buildAnalysisPrompt", () => {
   const prompt = buildAnalysisPrompt(getDemoJobBrief(), ["Expérience", "CEGID"], turns);
+
+  it("leaves out what the job sheet does not say", () => {
+    const bare = toJobBrief(jobFactsSchema.parse({ agency: "Lyon Intérim", job_title: "Cariste" }));
+    expect(buildAnalysisPrompt(bare, ["Expérience"], turns)).not.toMatch(/null|undefined|Contrat :/);
+  });
 
   it("numbers the turns and gives the key points", () => {
     expect(prompt).toContain("[2] Candidat : J’ai travaillé trois ans");
