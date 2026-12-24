@@ -22,7 +22,7 @@ describe("interviewer rules", () => {
   it("follows up on vague answers and reframes off-topic ones from the job sheet", () => {
     expect(prompt).toContain("Écoute entière");
     expect(prompt).toContain("Relances contextualisées");
-    expect(prompt).toContain(job.tasks.toLowerCase());
+    expect(prompt).toContain(job.tasks!.toLowerCase());
   });
 
   it("tells the interviewer to always finish her sentence (never stop mid-phrase)", () => {

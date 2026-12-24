@@ -99,16 +99,12 @@ export interface Job {
   id: Uuid;
   agency_id: Uuid;
   title: string;
+  /** Empty when the agency did not give it. */
   location: string;
   status: JobStatus;
   facts: JobFacts; // jsonb
   created_at: Timestamp;
   updated_at: Timestamp;
-}
-
-/** Platform-admin review of beta draft jobs (brief import). */
-export interface DraftJobAdminRow extends Job {
-  agency_name: string;
 }
 
 export interface InterviewConfig {
@@ -253,12 +249,12 @@ export interface CandidateSessionPayload {
   agency: string;
   job: {
     title: string;
-    location: string;
-    contract: string;
-    salary_gross_hourly_eur: number;
+    location: string | null;
+    contract: string | null;
+    salary_gross_hourly_eur: number | null;
     working_hours: string[];
-    tasks: string;
-    start_date_fr: string;
+    tasks: string | null;
+    start_date_fr: string | null;
   };
   ai_disclosure: string;
   /** The page must ask whether the candidate accepts a video recording. */

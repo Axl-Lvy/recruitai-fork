@@ -12,7 +12,7 @@ import {
 import { query, withTransaction } from "@/lib/db/pg";
 import type {
   Agency, AgencyBranding, AgencyInvite, EndReason, InterviewConfig, InterviewEngineKind, InterviewMode,
-  DraftJobAdminRow, InterviewSession, InterviewerSettings, Job, JobStatus, Recruiter, RecruiterRole, Report,
+  InterviewSession, InterviewerSettings, Job, JobStatus, Recruiter, RecruiterRole, Report,
   SupportTicket, SupportTicketAdminRow, SupportTicketCategory, TranscriptRole, TranscriptTurn,
   UpdateRecruiterRoleResult,
 } from "@/lib/db/types";
@@ -374,7 +374,7 @@ export async function upsertJob(
         `update jobs set facts = $1::jsonb, title = $2, location = $3, status = $4, updated_at = $5
          where id = $6 and agency_id = $7 returning *`,
         [
-          JSON.stringify(input.facts), input.facts.job_title, input.facts.location,
+          JSON.stringify(input.facts), input.facts.job_title, input.facts.location ?? "",
           input.status ?? existing.status, t, existing.id, agencyId,
         ],
       );
@@ -386,7 +386,7 @@ export async function upsertJob(
   const { rows } = await query<Job>(
     `insert into jobs (id, agency_id, title, location, status, facts, created_at, updated_at)
      values ($1, $2, $3, $4, $5, $6::jsonb, $7, $7) returning *`,
-    [jobId, agencyId, input.facts.job_title, input.facts.location, input.status ?? "open", JSON.stringify(input.facts), t],
+    [jobId, agencyId, input.facts.job_title, input.facts.location ?? "", input.status ?? "open", JSON.stringify(input.facts), t],
   );
   await query(
     `insert into interview_configs (id, agency_id, job_id, language, voice, ai_disclosure, created_at)
@@ -404,18 +404,6 @@ export async function setJobStatus(agencyId: string, id: string, status: JobStat
   return rows[0] ?? null;
 }
 
-/** Beta draft jobs awaiting platform-admin approval (all agencies). */
-export async function listDraftJobsForAdmin(): Promise<DraftJobAdminRow[]> {
-  const { rows } = await query<DraftJobAdminRow>(
-    `select j.*, coalesce(a.name, '—') as agency_name
-     from jobs j
-     left join agencies a on a.id = j.agency_id
-     where j.status = 'draft'
-     order by j.created_at desc`,
-  );
-  return rows;
-}
-
 export async function ensureDemoScenarioJob(scenarioId?: string | null): Promise<Job | null> {
   await ensureDemoAgency();
   const scenario = scenarioId ? requireScenario(scenarioId) : null;
@@ -427,7 +415,7 @@ export async function ensureDemoScenarioJob(scenarioId?: string | null): Promise
      values ($1, $2, $3, $4, 'open', $5::jsonb, $6, $6)
      on conflict (id) do update set title = excluded.title, location = excluded.location,
        facts = excluded.facts, status = 'open', updated_at = excluded.updated_at`,
-    [ids.job, DEMO_IDS.agency, facts.job_title, facts.location, JSON.stringify(facts), t],
+    [ids.job, DEMO_IDS.agency, facts.job_title, facts.location ?? "", JSON.stringify(facts), t],
   );
   await query(
     `insert into interview_configs (id, agency_id, job_id, language, voice, ai_disclosure, created_at)

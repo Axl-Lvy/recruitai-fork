@@ -1,6 +1,7 @@
 import { Type, type FunctionDeclaration } from "@google/genai";
 import { FACT_FIELDS } from "@/lib/interview/memory";
 import type { JobBrief } from "@/lib/job";
+import { jobSalary } from "@/lib/job-sheet";
 
 export const JOB_TOPICS = [
   "location", "salary", "hours", "tasks", "contract", "start_date", "experience", "agency", "other",
@@ -56,25 +57,31 @@ export const UNKNOWN_JOB_INFO =
 
 /** Facts only, straight from the job sheet. */
 export function answerJobQuestion(topic: JobTopic, job: JobBrief): string {
+  return jobAnswer(topic, job) ?? UNKNOWN_JOB_INFO;
+}
+
+function jobAnswer(topic: JobTopic, job: JobBrief): string | null {
   const hours = job.working_hours.join(" ou ");
+  const salary = jobSalary(job);
   switch (topic) {
     case "location":
-      return `Le poste est à ${job.location}.`;
+      return job.location && `Le poste est à ${job.location}.`;
     case "salary":
-      return `${job.salary_note}.`;
+      return salary && `${salary}.`;
     case "hours":
+      if (!hours) return null;
       return job.working_hours.length === 1 ? `L'horaire est ${hours}.` : `Les créneaux possibles sont ${hours}.`;
     case "tasks":
-      return `${job.tasks}.`;
+      return job.tasks && `${job.tasks}.`;
     case "contract":
-      return `${job.contract}.`;
+      return job.contract && `${job.contract}.`;
     case "start_date":
-      return `La mission commence le ${job.start_date_fr}.`;
+      return job.start_date_fr && `La mission commence le ${job.start_date_fr}.`;
     case "experience":
-      return `${job.experience}.`;
+      return job.experience && `${job.experience}.`;
     case "agency":
       return `L'agence est ${job.agency}.`;
     default:
-      return UNKNOWN_JOB_INFO;
+      return null;
   }
 }

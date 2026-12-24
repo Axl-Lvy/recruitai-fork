@@ -7,7 +7,7 @@ import { withBranding } from "@/lib/branding";
 import { env } from "@/lib/env";
 import type { CandidateIdentity } from "@/lib/interview/greeting";
 import { DEFAULT_PERSONA, renderDisclosure } from "@/lib/interview/prompt";
-import { toJobBrief, type JobBrief } from "@/lib/job";
+import { readJobFacts, toJobBrief, type JobBrief } from "@/lib/job";
 import { recordingAvailable } from "@/lib/recording/policy";
 import {
   agencyFaceById,
@@ -28,6 +28,12 @@ export const DEMO_IDS = {
 
 /** One-click demo account (fictional agency, synthetic interviews). */
 export const DEMO_ACCOUNT = { email: "demo@interim-express.example", password: "demo-recruitai", name: "Claire Dumont" } as const;
+
+/** Jobs saved when every field was mandatory lose their stand-in values. */
+export function readJob(job: Job): Job {
+  const facts = readJobFacts(job.facts);
+  return { ...job, location: facts.location ?? "", facts };
+}
 
 export const jobBrief = (job: Job): JobBrief => toJobBrief(job.facts);
 
