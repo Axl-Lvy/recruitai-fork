@@ -72,10 +72,10 @@ function reportPlainLines(session: InterviewSession, report: Report | null, tran
       "Poste",
       `Agence : ${c.job.agency}`,
       `Intitulé : ${c.job.title}`,
-      `Lieu : ${c.job.location}`,
-      `Début : ${isIsoDate(c.job.start_date) ? formatFrDate(c.job.start_date) : c.job.start_date}`,
-      `Horaires : ${c.job.working_hours.join(" / ")}`,
-      `Salaire fiche : ${formatEur(c.job.salary_gross_hourly_eur)} brut/h`,
+      `Lieu : ${c.job.location ?? "—"}`,
+      `Début : ${c.job.start_date && isIsoDate(c.job.start_date) ? formatFrDate(c.job.start_date) : c.job.start_date ?? "—"}`,
+      `Horaires : ${c.job.working_hours.join(" / ") || "—"}`,
+      `Salaire fiche : ${c.job.salary_gross_hourly_eur ? `${formatEur(c.job.salary_gross_hourly_eur)} brut/h` : (c.job.salary_note ?? "—")}`,
     );
   }
   lines.push("", "Déclarations du candidat");

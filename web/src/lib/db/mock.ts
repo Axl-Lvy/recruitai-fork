@@ -18,7 +18,7 @@ import {
 import { readDurableBag, writeDurableBag } from "@/lib/db/persist";
 import { agencyAdminId, canSetRecruiterRole, withRole } from "@/lib/auth/permissions";
 import type {
-  Agency, AgencyBranding, AgencyInvite, DraftJobAdminRow, EndReason, InterviewConfig, InterviewEngineKind,
+  Agency, AgencyBranding, AgencyInvite, EndReason, InterviewConfig, InterviewEngineKind,
   InterviewMode, InterviewRecording, InterviewSession, InterviewerSettings, Job, JobStatus, Recruiter,
   RecruiterRole, RecordingConsent, Report, SupportTicket, SupportTicketAdminRow, SupportTicketCategory,
   TavusConversationLink, TranscriptRole, TranscriptTurn,
@@ -30,7 +30,7 @@ import { applyFact, emptyMemory, type CandidateMemory, type FactInput } from "@/
 import { AI_DISCLOSURE_TEMPLATE, DEFAULT_PERSONA } from "@/lib/interview/prompt";
 import { buildReport, reportDeclaredEmpty } from "@/lib/interview/report";
 import { buildReportWithTranscriptEnrichment } from "@/lib/interview/report-memory";
-import { getDemoJobFacts, toJobBrief, type JobFacts } from "@/lib/job";
+import { formatFrDate, getDemoJobFacts, nextMonday, toJobBrief, type JobFacts } from "@/lib/job";
 import { syncPromptPackJobs as runPromptPackSync } from "@/lib/db/sync-prompt-pack-jobs";
 import {
   isLegacyStarterJob,
@@ -165,7 +165,7 @@ function seed(): Store {
   };
   const facts = { ...getDemoJobFacts(), agency: agency.name };
   const job: Job = {
-    id: DEMO_IDS.job, agency_id: agency.id, title: facts.job_title, location: facts.location,
+    id: DEMO_IDS.job, agency_id: agency.id, title: facts.job_title, location: facts.location ?? "",
     status: "open", facts, created_at: t, updated_at: t,
   };
   const config: InterviewConfig = { ...newConfig(job), id: DEMO_IDS.config };
@@ -190,7 +190,9 @@ function newConfig(job: Job): InterviewConfig {
 /** Fictional candidates, so the recruiter space has reports to open. Always flagged as synthetic. */
 function seedSyntheticCandidates(store: Store, job: Job, config: InterviewConfig) {
   const hours = job.facts.working_hours;
+  const shift: FactInput[] = hours[0] ? [{ field: "shift_preference", raw: hours[0], normalized: hours[0] }] : [];
   const brief = toJobBrief(job.facts);
+  const nextMonth = addDaysIso(brief.start_date ?? nextMonday(), 21);
   const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 
   const people: {
@@ -204,7 +206,7 @@ function seedSyntheticCandidates(store: Store, job: Job, config: InterviewConfig
         { field: "experience_sector", raw: "Deux ans en cabinet, révision et déclarations", normalized: "expertise comptable" },
         { field: "experience_tasks", raw: "Révision, déclarations fiscales, relation clients TPE" },
         { field: "availability", raw: "Je suis disponible immédiatement", normalized: "immediate" },
-        { field: "shift_preference", raw: hours[0], normalized: hours[0] },
+        ...shift,
       ],
       lines: [
         ["agent", `Bonjour, je suis Camille, une IA. Je mène ce premier entretien pour ${job.facts.agency}, poste ${job.facts.job_title}. Si c'est bon pour vous, on commence ?`],
@@ -224,8 +226,8 @@ function seedSyntheticCandidates(store: Store, job: Job, config: InterviewConfig
         { field: "name", raw: "Moi c'est Karim", normalized: "Karim" },
         { field: "experience_sector", raw: "Alternance comptabilité puis un an en ESN finance", normalized: "comptabilité" },
         { field: "experience_tasks", raw: "Saisie, lettrage, préparation de bilans avec un collaborateur senior" },
-        { field: "availability", raw: "Pas avant le mois prochain", normalized: addDaysIso(brief.start_date, 21) },
-        { field: "shift_preference", raw: hours[0], normalized: hours[0] },
+        { field: "availability", raw: "Pas avant le mois prochain", normalized: nextMonth },
+        ...shift,
         { field: "candidate_question", raw: "Le télétravail est-il possible ?" },
       ],
       lines: [
@@ -235,7 +237,7 @@ function seedSyntheticCandidates(store: Store, job: Job, config: InterviewConfig
         ["candidate", "Alternance compta puis un an en ESN finance : saisie, lettrage, bilans avec un senior."],
         ["agent", "D'accord. À partir de quand êtes-vous disponible ?"],
         ["candidate", "Pas avant le mois prochain. Le télétravail est-il possible ?"],
-        ["agent", `C'est noté pour le ${brief.start_date_fr}. Sur le télétravail : jusqu’à 2 jours par semaine hors stage et alternance, selon la fiche. Merci Karim, une personne de l'agence lira le compte rendu. Au revoir.`],
+        ["agent", `C'est noté, à partir du ${formatFrDate(nextMonth)}. Sur le télétravail : jusqu’à 2 jours par semaine hors stage et alternance, selon la fiche. Merci Karim, une personne de l'agence lira le compte rendu. Au revoir.`],
       ],
     },
   ];
@@ -554,17 +556,6 @@ export async function closeSupportTicket(
   return clone(ticket);
 }
 
-export async function listDraftJobsForAdmin(): Promise<DraftJobAdminRow[]> {
-  const store = db();
-  return store.jobs
-    .filter((j) => j.status === "draft")
-    .map((j) => {
-      const agency = store.agencies.find((a) => a.id === j.agency_id);
-      return { ...clone(j), agency_name: agency?.name ?? "—" };
-    })
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
-}
-
 /** Syncs prompt-pack postes; drops legacy + duplicates. */
 export async function ensureStarterJobs(agencyId: string): Promise<void> {
   const agency = await getAgency(agencyId);
@@ -640,7 +631,7 @@ export async function upsertJob(
     if (existing) {
       existing.facts = input.facts;
       existing.title = input.facts.job_title;
-      existing.location = input.facts.location;
+      existing.location = input.facts.location ?? "";
       existing.status = input.status ?? existing.status;
       existing.updated_at = t;
       save();
@@ -649,7 +640,7 @@ export async function upsertJob(
     if (!input.create) return null;
   }
   const job: Job = {
-    id: input.id ?? randomUUID(), agency_id: agencyId, title: input.facts.job_title, location: input.facts.location,
+    id: input.id ?? randomUUID(), agency_id: agencyId, title: input.facts.job_title, location: input.facts.location ?? "",
     status: input.status ?? "open", facts: input.facts, created_at: t, updated_at: t,
   };
   store.jobs.push(job);
@@ -678,13 +669,13 @@ export async function ensureDemoScenarioJob(scenarioId?: string | null): Promise
   let job = store.jobs.find((j) => j.id === ids.job);
   if (!job) {
     job = {
-      id: ids.job, agency_id: DEMO_IDS.agency, title: facts.job_title, location: facts.location,
+      id: ids.job, agency_id: DEMO_IDS.agency, title: facts.job_title, location: facts.location ?? "",
       status: "open", facts, created_at: t, updated_at: t,
     };
     store.jobs.push(job);
   } else {
     job.title = facts.job_title;
-    job.location = facts.location;
+    job.location = facts.location ?? "";
     job.status = "open";
     job.facts = facts;
     job.updated_at = t;

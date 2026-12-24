@@ -7,7 +7,8 @@ import { withBranding } from "@/lib/branding";
 import { env } from "@/lib/env";
 import type { CandidateIdentity } from "@/lib/interview/greeting";
 import { DEFAULT_PERSONA, renderDisclosure } from "@/lib/interview/prompt";
-import { toJobBrief, type JobBrief } from "@/lib/job";
+import { readJobFacts, toJobBrief, type JobBrief, type JobFacts } from "@/lib/job";
+import { openingError, sanitizePromptOverrides, withLockedSections } from "@/lib/prompt-packs/sections";
 import { recordingAvailable } from "@/lib/recording/policy";
 import {
   agencyFaceById,
@@ -28,6 +29,20 @@ export const DEMO_IDS = {
 
 /** One-click demo account (fictional agency, synthetic interviews). */
 export const DEMO_ACCOUNT = { email: "demo@interim-express.example", password: "demo-recruitai", name: "Claire Dumont" } as const;
+
+/** Jobs saved when every field was mandatory lose their stand-in values. */
+export function readJob(job: Job): Job {
+  const facts = readJobFacts(job.facts);
+  return { ...job, location: facts.location ?? "", facts };
+}
+
+/** Without the base rules, and without an opening that would be refused today. The job sections stay. */
+export function withoutWrittenRules(facts: JobFacts): JobFacts {
+  const kept = withLockedSections(facts.prompt_overrides, undefined);
+  const opening = kept?.opening_template;
+  const prompt_overrides = opening && openingError(opening) ? sanitizePromptOverrides({ ...kept, opening_template: undefined }) : kept;
+  return { ...facts, prompt_overrides };
+}
 
 export const jobBrief = (job: Job): JobBrief => toJobBrief(job.facts);
 

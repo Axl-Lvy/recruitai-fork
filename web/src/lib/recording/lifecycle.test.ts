@@ -271,13 +271,14 @@ describe("access", () => {
     expect((await replay.getRecording(other.id))?.status).toBe("ready");
   });
 
-  it("lets a member change the job sheet but not its status", async () => {
+  it("does not let a member change a job", async () => {
     const rec = await readyVideo();
     as("member");
     const { id, facts } = interview.job;
     expect((await postJob({ id, facts, status: "closed" })).status).toBe(403);
     expect((await replay.getRecording(rec.id))?.status).toBe("ready");
-    expect((await postJob({ id, facts, status: "open" })).status).toBe(200);
+    expect((await postJob({ id, facts })).status).toBe(403);
+    as("owner");
     expect((await postJob({ id, facts })).status).toBe(200);
   });
 

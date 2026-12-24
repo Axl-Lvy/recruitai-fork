@@ -28,7 +28,7 @@ function session(patch: Partial<InterviewSession> = {}): InterviewSession {
 function job(): Job {
   const facts = getDemoJobFacts();
   return {
-    id: "j1", agency_id: "a1", title: facts.job_title, location: facts.location, status: "open", facts,
+    id: "j1", agency_id: "a1", title: facts.job_title, location: facts.location ?? "", status: "open", facts,
     created_at: T0, updated_at: T0,
   };
 }

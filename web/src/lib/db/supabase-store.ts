@@ -13,7 +13,7 @@ import {
   withTiming, type SessionContext, identityColumns,
 } from "@/lib/db/helpers";
 import type {
-  Agency, AgencyBranding, AgencyInvite, DraftJobAdminRow, EndReason, InterviewConfig, InterviewEngineKind,
+  Agency, AgencyBranding, AgencyInvite, EndReason, InterviewConfig, InterviewEngineKind,
   InterviewMode, InterviewSession, InterviewerSettings, Job, JobStatus, Recruiter, RecruiterRole, Report,
   SupportTicket, SupportTicketAdminRow, SupportTicketCategory, TranscriptRole, TranscriptTurn,
   UpdateRecruiterRoleResult,
@@ -383,20 +383,6 @@ export async function listAllSupportTickets(): Promise<SupportTicketAdminRow[]> 
   });
 }
 
-export async function listDraftJobsForAdmin(): Promise<DraftJobAdminRow[]> {
-  const rows = check(
-    await sb()
-      .from("jobs")
-      .select("*, agencies(name)")
-      .eq("status", "draft")
-      .order("created_at", { ascending: false }),
-  ) as Array<Job & { agencies: { name: string } | null }>;
-  return rows.map((row) => {
-    const { agencies, ...job } = row;
-    return { ...job, agency_name: agencies?.name ?? "—" };
-  });
-}
-
 export async function closeSupportTicket(
   ticketId: string,
   closureMessage: string | null,
@@ -502,7 +488,7 @@ export async function upsertJob(
         await sb()
           .from("jobs")
           .update({
-            facts: input.facts, title: input.facts.job_title, location: input.facts.location,
+            facts: input.facts, title: input.facts.job_title, location: input.facts.location ?? "",
             status: input.status ?? existing.status, updated_at: t,
           })
           .eq("id", existing.id)
@@ -517,7 +503,7 @@ export async function upsertJob(
     await sb()
       .from("jobs")
       .insert({
-        id: input.id ?? randomUUID(), agency_id: agencyId, title: input.facts.job_title, location: input.facts.location,
+        id: input.id ?? randomUUID(), agency_id: agencyId, title: input.facts.job_title, location: input.facts.location ?? "",
         status: input.status ?? "open", facts: input.facts, created_at: t, updated_at: t,
       })
       .select("*")
@@ -549,7 +535,7 @@ export async function ensureDemoScenarioJob(scenarioId?: string | null): Promise
     id: ids.job,
     agency_id: DEMO_IDS.agency,
     title: facts.job_title,
-    location: facts.location,
+    location: facts.location ?? "",
     status: "open",
     facts,
     created_at: t,

@@ -1,8 +1,10 @@
 import { personalizeOpening, type CandidateIdentity } from "@/lib/interview/greeting";
 import type { CandidateMemory } from "@/lib/interview/memory";
 import type { JobBrief } from "@/lib/job";
+import { jobSheet } from "@/lib/job-sheet";
 import { voiceGender } from "@/lib/interview/voices";
-import { getPromptPack } from "@/lib/prompt-packs/registry";
+import { jobPack } from "@/lib/prompt-packs/registry";
+import { storedOpening } from "@/lib/prompt-packs/sections";
 
 export const DEFAULT_PERSONA = "Camille";
 
@@ -48,9 +50,9 @@ export function buildOpeningLine(
   persona: string = DEFAULT_PERSONA,
   candidate?: CandidateIdentity | null,
 ): string {
-  const pack = getPromptPack(job.prompt_pack_id ?? job.scenario_id);
+  const pack = jobPack(job);
   if (pack) {
-    const template = job.prompt_overrides?.opening_template?.trim() || pack.openingTemplate;
+    const template = storedOpening(job.prompt_overrides?.opening_template) ?? pack.openingTemplate;
     return personalizeOpening(template.replaceAll("{persona}", persona.trim() || "Audrey"), candidate);
   }
   const title = spokenTitle(job);
@@ -61,20 +63,6 @@ export function buildOpeningLine(
       firstQuestion(job),
     candidate,
   );
-}
-
-function jobSheet(job: JobBrief): string {
-  return [
-    `Agence : ${job.agency}`,
-    `Poste : ${job.job_title}`,
-    `Lieu : ${job.location}`,
-    `Contrat : ${job.contract}`,
-    `Début : le ${job.start_date_fr}`,
-    `Tâches : ${job.tasks}`,
-    `Horaires possibles : ${job.working_hours.join(" ou ")}`,
-    `Salaire : ${job.salary_note}`,
-    `Expérience : ${job.experience}`,
-  ].join("\n");
 }
 
 function selfGrammar(voice: string | undefined): string {
@@ -210,15 +198,18 @@ Sur l'expérience / le fit : tu peux dire clairement si ça colle ou non avec le
 function interimObjectives(job: JobBrief, opening: string): string {
   const hours = job.working_hours;
   const firstShift = hours.length > 1 ? ` "Le premier" ou "celui du matin" désigne ${hours[0]}.` : "";
+  const goals = [
+    `Expérience (secteurs / tâches concrètes)${job.tasks ? ` liée à : ${job.tasks.toLowerCase()}` : ""}.`,
+    job.experience && `Fit critique sobre vs exigence : ${job.experience} (ça colle / un peu éloigné / débutant).`,
+    `Disponibilité (immédiat ou date${job.start_date_fr ? ` ; début fiche : ${job.start_date_fr}` : ""}).`,
+    hours.length > 0 && `Préférence d'horaires parmi ${hours.join(" ou ")}.${firstShift}`,
+    "Attentes salariales (sans négocier).",
+    "Questions du candidat.",
+  ].filter(Boolean);
 
   return `## Interview Objectives
 Premier entretien oral (~5 à 10 minutes) pour l'agence d'intérim ${job.agency}. Recueillir, si possible :
-1. Expérience (secteurs / tâches concrètes) liée à : ${job.tasks.toLowerCase()}.
-2. Fit critique sobre vs exigence : ${job.experience} (ça colle / un peu éloigné / débutant).
-3. Disponibilité (immédiat ou date ; début fiche : ${job.start_date_fr}).
-4. Préférence d'horaires parmi ${hours.join(" ou ")}.${firstShift}
-5. Attentes salariales (sans négocier).
-6. Questions du candidat.
+${goals.map((goal, i) => `${i + 1}. ${goal}`).join("\n")}
 
 ## Conversation Flow
 1. Ouverture exacte une seule fois : « ${opening} » Puis attends. Ne régénère jamais cette intro.
