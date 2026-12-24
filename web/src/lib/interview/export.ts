@@ -1,7 +1,7 @@
 import type { InterviewReview, InterviewSession, Report, TranscriptTurn } from "@/lib/db/types";
 import { formatDateTime, formatDuration, formatEur } from "@/lib/format";
 import { isStaleAnalysis, type AnalysisEvidence, type CriterionResult, type InterviewAnalysis } from "@/lib/interview/analysis";
-import { contradictionsOf } from "@/lib/interview/contradictions";
+import { contradictionsOf, SAID_IN_INTERVIEW, WRITTEN_IN_CV } from "@/lib/interview/contradictions";
 import { AI_LIMITS_NOTICE, ANSWER_LABELS, changedLevel, criterionLabel, LEVEL_LABELS } from "@/lib/interview/criteria";
 import { isIncompleteInterview } from "@/lib/interview/incomplete";
 import type { InterviewReport, ReportFact } from "@/lib/interview/report";
@@ -121,7 +121,14 @@ function analysisLines({ report, analysis, review, turns }: Attempt): string[] {
   const contradictions = contradictionsOf(analysis);
   if (contradictions.length) {
     lines.push("", "Contradictions à éclaircir");
-    for (const c of contradictions) lines.push(`- ${c.statement}`, ...quotes(c.evidence));
+    for (const c of contradictions) {
+      lines.push(`- ${c.statement}`);
+      if (!c.cv_quotes) lines.push(...quotes(c.evidence));
+      else {
+        lines.push(...quotes(c.evidence).map((quote) => `${SAID_IN_INTERVIEW} : ${quote}`));
+        lines.push(...c.cv_quotes.map((quote) => `${WRITTEN_IN_CV} : « ${quote} »`));
+      }
+    }
   }
   if (analysis.hard_questions?.length) {
     lines.push("", "Questions exigeantes et relances");

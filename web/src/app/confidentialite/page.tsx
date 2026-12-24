@@ -12,9 +12,20 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Le texte de la conversation entre le candidat et l’intervieweur IA, et les informations déclarées par le candidat (expérience, disponibilité, créneau, attente salariale, questions), avec ses propres mots.",
       "La vidéo de l’entretien, image et son, seulement si le candidat l’accepte avant l’appel et active sa caméra. Le choix du candidat est conservé avec sa date.",
-      "Une analyse du texte par une IA pour aider le recruteur à relire : un résumé, les sujets abordés, les points à vérifier et une appréciation pour chacun des quatre critères du poste (pertinence métier, précision, exemples concrets, cohérence avec les attendus), avec les citations du candidat.",
+      "Une analyse du texte par une IA pour aider le recruteur à relire : un résumé, les sujets abordés, les points à vérifier, les contradictions éventuelles, y compris avec le CV quand il y en a un, et une appréciation pour chacun des quatre critères du poste (pertinence métier, précision, exemples concrets, cohérence avec les attendus), avec les citations du candidat.",
       "Les appréciations qu’un recruteur a modifiées et ses notes sur l’entretien.",
       "La civilité, le nom, le prénom et l’e-mail du candidat, saisis par le recruteur pour l’inviter et pour que l’intervieweur le salue correctement.",
+    ],
+  },
+  {
+    title: "Candidats et CV",
+    body: [
+      "L’agence conserve une fiche par candidat : civilité, nom, prénom, e-mail, téléphone, postes concernés et étape du recrutement. Quand elle importe un CV, le fichier est gardé dans un espace privé, avec son contenu professionnel : expériences, formation, compétences et langues.",
+      "Le CV est lu par Google (Gemini), qui en extrait ces informations. Siveva ne reprend pas la photo, l’âge, la nationalité, l’adresse ni la situation familiale, même quand le CV les indique. Le fichier d’origine, lui, reste tel que le candidat l’a écrit.",
+      "Une IA compare ensuite le contenu professionnel du CV avec la fiche du poste, sans le nom ni les coordonnées. Elle indique une correspondance forte, moyenne ou faible, avec les passages du CV et les points à vérifier. C’est une aide à la lecture : une personne de l’agence décide, et aucun candidat n’est écarté automatiquement.",
+      "Après un entretien, si l’agence avait déjà le CV du candidat, l’IA le compare aussi avec ce qui a été dit, toujours sans le nom ni les coordonnées. Elle signale au recruteur les points qui ne concordent pas, par exemple une durée d’expérience différente, avec les mots du candidat et ceux du CV. Elle ne juge pas la sincérité : c’est un point à éclaircir ensemble.",
+      "Sans nouveau contact pendant 2 ans, la fiche, les CV, les entretiens, les comptes rendus et les vidéos sont supprimés automatiquement.",
+      "Le candidat peut demander à l’agence à consulter, corriger ou supprimer ses données à tout moment. L’agence peut effacer définitivement tout ce qui le concerne depuis son espace.",
     ],
   },
   {
@@ -38,7 +49,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
       "Le nom et la civilité saisis par l’agence sont transmis au service qui assure l’appel, pour saluer le candidat.",
       "Pendant l’appel, la voix du candidat est envoyée en temps réel à Google (Gemini Live) pour produire les réponses vocales de l’intervieweur.",
       "Quand la visio est assurée par Tavus, la voix du candidat est envoyée en temps réel à Tavus, qui produit les réponses, le visage de l’intervieweur et la transcription.",
-      "Après l’appel, le texte de la conversation est envoyé à Google (Gemini) pour préparer le compte rendu et l’analyse.",
+      "Après l’appel, le texte de la conversation est envoyé à Google (Gemini) pour préparer le compte rendu et l’analyse, avec le contenu professionnel du CV quand l’agence en a un.",
       "Quand la visio est assurée par LiveAvatar, la voix de l’intervieweur est envoyée à ce service (HeyGen) qui génère la vidéo du visage synchronisé. La voix du candidat n’est pas envoyée à ce service.",
       "Les clés d’accès à ces services restent sur le serveur ; le navigateur ne reçoit que des jetons de courte durée.",
     ],

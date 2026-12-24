@@ -132,6 +132,9 @@ describe("daily sweep", () => {
     expect(await filesOf(late)).toEqual([]);
     expect((await replay.getRecording(kept.id))?.status).toBe("ready");
     expect(await filesOf(kept)).toHaveLength(1);
+    // It expires during the next tests, which count the deleted files.
+    await lifecycle.runRecordingSweep(new Date(now.getTime() + 1000));
+    expect((await replay.getRecording(kept.id))?.status).toBe("deleted");
   });
 
   it("deletes a video that a closed job still has", async () => {

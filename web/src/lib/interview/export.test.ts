@@ -10,7 +10,7 @@ const T0 = "2026-11-17T09:00:00.000Z";
 const session: InterviewSession = {
   id: "s1", agency_id: "a1", job_id: "j1", interview_config_id: "c1", token: "t", candidate_label: "Karim",
   candidate_email: null, candidate_civility: null, candidate_first_name: null, candidate_last_name: null,
-  invited_at: null, is_synthetic: false, status: "completed", mode: "audio", engine: "gemini",
+  application_id: null, expires_at: null, revoked_at: null, invited_at: null, is_synthetic: false, status: "completed", mode: "audio", engine: "gemini",
   end_reason: "completed", live_starts: 1, max_attempts: 2, attempts_used: 2, memory: emptyMemory(),
   recruiter_status: "to_review", recruiter_rating: null, is_favorite: false, next_action: null,
   created_at: T0, started_at: T0, completed_at: T0,
@@ -126,6 +126,19 @@ describe("PDF of an interview", () => {
 
   it("never says that the candidate asked nothing", () => {
     expect(text).not.toContain("Questions du candidat");
+  });
+
+  it("says which words come from the CV", () => {
+    const withCv: InterviewAnalysis = {
+      ...analysis, to_check: [{ kind: "contradiction", statement: "Le CV indique un an.", evidence, cv_quotes: ["2023 – 2024"] }],
+    };
+    const lines = pdf(report({ analysis: withCv }));
+    const at = lines.indexOf("- Le CV indique un an.");
+    expect(lines.slice(at + 1, at + 3)).toEqual(["Dit en entretien : « Trois ans en entrepôt »", "Écrit dans le CV : « 2023 – 2024 »"]);
+    const exported = (audience: "candidate" | "recruiter") =>
+      JSON.stringify(buildInterviewExport({ ...all, reports: [report({ analysis: withCv })], audience }));
+    expect(exported("recruiter")).toContain('"cv_quotes":["2023 – 2024"]');
+    expect(exported("candidate")).not.toMatch(/cv_quotes|2023|Le CV/);
   });
 
   it("reads a version 1 analysis", () => {

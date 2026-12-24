@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { InterviewAnalysis } from "@/lib/interview/analysis";
-import { contradictionsOf } from "@/lib/interview/contradictions";
+import { contradictionsOf, SAID_IN_INTERVIEW, WRITTEN_IN_CV, type Contradiction } from "@/lib/interview/contradictions";
 import { ANSWER_LABELS, type CriteriaReview } from "@/lib/interview/criteria";
 import { describeSpeech, NOT_MEASURED, type SpeechIndicators } from "@/lib/interview/speech";
 import { cn } from "@/lib/utils";
@@ -34,8 +34,8 @@ export function AnalysisView({
       <CardHeader>
         <CardTitle className="display text-2xl font-semibold">Analyse de l’entretien</CardTitle>
         <CardDescription>
-          Relevé par une IA à partir de la transcription, avec les mots du candidat. Une appréciation par critère du
-          poste, aucune note globale.
+          Relevé par une IA à partir de la transcription, avec les mots du candidat, et comparé au CV quand il y en a un.
+          Une appréciation par critère du poste, aucune note globale.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6 text-sm">
@@ -174,7 +174,7 @@ function AnalysisBody({
   );
 }
 
-function Contradictions({ items, momentOf, onSeek }: SeekProps & { items: ReturnType<typeof contradictionsOf> }) {
+function Contradictions({ items, momentOf, onSeek }: SeekProps & { items: Contradiction[] }) {
   if (!items.length) return null;
   return (
     <section className="rounded-xl border-2 border-warning bg-warning/10 p-4">
@@ -183,24 +183,49 @@ function Contradictions({ items, momentOf, onSeek }: SeekProps & { items: Return
         {items.length > 1 ? `${items.length} contradictions à éclaircir` : "Contradiction à éclaircir"}
       </h3>
       <ul className="mt-3 space-y-4">
-        {items.map((item, i) => (
-          <li key={i} className="space-y-2">
-            <p className="font-medium leading-relaxed">{item.statement}</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {item.evidence.map((e, n) => {
-                const moment = momentOf(e.turn_id);
-                return (
-                  <blockquote key={n} className="flex items-start justify-between gap-2 rounded-lg bg-background p-3 leading-relaxed ring-1 ring-warning/30">
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{quoted(e.quote)}</span>
-                    {moment && <MomentButton label={`Contradiction, citation ${n + 1}`} moment={moment} onSeek={onSeek} />}
-                  </blockquote>
-                );
-              })}
-            </div>
-          </li>
-        ))}
+        {items.map((item, i) => {
+          const said = item.evidence.map((e, n) => {
+            const moment = momentOf(e.turn_id);
+            return (
+              <Quote key={n} text={e.quote}>
+                {moment && <MomentButton label={`Contradiction, citation ${n + 1}`} moment={moment} onSeek={onSeek} />}
+              </Quote>
+            );
+          });
+          return (
+            <li key={i} className="space-y-2">
+              <p className="font-medium leading-relaxed">{item.statement}</p>
+              {item.cv_quotes ? (
+                <div className="grid gap-3 sm:grid-cols-2 sm:gap-2">
+                  <Source title={SAID_IN_INTERVIEW}>{said}</Source>
+                  <Source title={WRITTEN_IN_CV}>{item.cv_quotes.map((text, n) => <Quote key={n} text={text} />)}</Source>
+                </div>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">{said}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
+  );
+}
+
+function Source({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <p className="text-xs font-semibold">{title}</p>
+      {children}
+    </div>
+  );
+}
+
+function Quote({ text, children }: { text: string; children?: React.ReactNode }) {
+  return (
+    <blockquote className="flex items-start justify-between gap-2 rounded-lg bg-background p-3 leading-relaxed ring-1 ring-warning/30">
+      <span className="min-w-0 [overflow-wrap:anywhere]">{quoted(text)}</span>
+      {children}
+    </blockquote>
   );
 }
 

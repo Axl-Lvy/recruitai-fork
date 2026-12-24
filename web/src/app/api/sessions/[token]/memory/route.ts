@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { fail, readJson } from "@/lib/api";
+import { CLOSED_LINK, isClosedLink } from "@/lib/ats/links";
 import { getSessionContext, recordFact } from "@/lib/db";
 import { factInputSchema } from "@/lib/interview/memory";
 import { progressOf } from "@/lib/interview/progress";
@@ -17,6 +18,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
   const { token } = await ctx.params;
   const found = await getSessionContext(token);
   if (!found) return fail("Lien d'entretien invalide.", 404);
+  if (isClosedLink(found.session)) return fail(CLOSED_LINK, 410);
   if (found.session.status === "completed") return fail("Entretien déjà terminé.", 409);
 
   const body = await readJson(req, bodySchema);

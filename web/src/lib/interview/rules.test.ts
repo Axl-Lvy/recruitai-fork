@@ -46,6 +46,7 @@ describe("JSON export", () => {
     id: "s1", agency_id: "a1", job_id: "j1", interview_config_id: "c1", token: "secret-link",
     candidate_label: "Karim – à rappeler lundi", candidate_email: null, invited_at: null, is_synthetic: false,
     candidate_civility: null, candidate_first_name: null, candidate_last_name: null,
+    application_id: null, expires_at: null, revoked_at: null,
     status: "completed", mode: "audio",
     engine: "gemini", end_reason: "completed", live_starts: 1, max_attempts: 1, attempts_used: 1, memory: emptyMemory(),
     recruiter_status: "to_review", recruiter_rating: null, is_favorite: false, next_action: null,

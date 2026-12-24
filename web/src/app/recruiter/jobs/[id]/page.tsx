@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LockIcon, MessagesSquareIcon, PencilIcon, UnlockIcon } from "lucide-react";
 import { changeJobStatus } from "@/app/actions/jobs";
+import { BoardSkeleton, JobCandidates } from "@/components/recruiter/candidates/board-section";
 import { CloseJobButton } from "@/components/recruiter/close-job-button";
 import { InviteCandidate } from "@/components/recruiter/invite-candidate";
 import { JobFactsList } from "@/components/recruiter/job-facts";
@@ -11,6 +12,7 @@ import { JobPrompt } from "@/components/recruiter/job-prompt";
 import { JobTitleInline } from "@/components/recruiter/job-title-inline";
 import { KeyPointsForm } from "@/components/recruiter/key-points-form";
 import { PageBody, PageHeader, PageIntro, PageSkeleton } from "@/components/recruiter/page-header";
+import { ScrollToAnchor } from "@/components/recruiter/scroll-to-anchor";
 import { SessionsTable } from "@/components/recruiter/sessions-table";
 import { JobStatusBadge } from "@/components/recruiter/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -21,6 +23,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { canManageJobs } from "@/lib/auth/permissions";
 import { requireRecruiter } from "@/lib/auth/dal";
 import { getAgency, getJob, jobBrief, listSessions } from "@/lib/db";
+import { candidatesAvailable } from "@/lib/db/ats";
 import { keyPointsFor } from "@/lib/interview/key-points";
 import { DEFAULT_PERSONA } from "@/lib/interview/prompt";
 import { personalizeOpening, type CandidateIdentity } from "@/lib/interview/greeting";
@@ -99,12 +102,26 @@ async function JobDetail({ params }: Pick<PageProps<"/recruiter/jobs/[id]">, "pa
         }
       />
 
+      {candidatesAvailable() ? (
+        <section aria-labelledby="candidats" className="min-w-0 space-y-4">
+          <h2 id="candidats" className="text-lg font-medium">Candidats</h2>
+          <Suspense fallback={<BoardSkeleton />}>
+            <JobCandidates job={{ id: job.id, open }} />
+            <ScrollToAnchor id="inviter" />
+          </Suspense>
+        </section>
+      ) : (
+        <ScrollToAnchor id="inviter" />
+      )}
+
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(16rem,1fr)]">
         <div className="min-w-0 space-y-6">
           <Card id="inviter" className="scroll-mt-20">
             <CardHeader>
-              <CardTitle className="text-lg">Nouveau candidat</CardTitle>
-              <CardDescription>Créez un lien, puis envoyez-le par e-mail ou copiez-le.</CardDescription>
+              <CardTitle className="text-lg">Inviter à l’entretien IA</CardTitle>
+              <CardDescription>
+                Ajoutez le candidat et créez son lien en une étape, puis envoyez-le par e-mail ou copiez-le.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {open ? (
@@ -142,7 +159,9 @@ async function JobDetail({ params }: Pick<PageProps<"/recruiter/jobs/[id]">, "pa
                       <MessagesSquareIcon />
                     </EmptyMedia>
                     <EmptyTitle>Aucun entretien</EmptyTitle>
-                    <EmptyDescription>Ajoutez un candidat ci-dessus pour démarrer.</EmptyDescription>
+                    <EmptyDescription>
+                      {open ? "Invitez un candidat ci-dessus pour démarrer." : "Le poste n’est pas ouvert."}
+                    </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
               )}

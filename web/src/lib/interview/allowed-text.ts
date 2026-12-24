@@ -17,7 +17,10 @@ const FORBIDDEN = [
     "musulmane?", "catholique", "chrétien(?:ne)?", "jui(?:f|ve)", "athée", "syndiquée?",
   ].join("|")})`,
   // Emotions, personality, body and voice
-  "stressée?", "nerveu(?:x|se)", "nervosité", "anxi(?:eux|euse|été)", "émotions?", "enthousias(?:te|me)", "mensonge", `${PERSON} ment`,
+  "stressée?", "nerveu(?:x|se)", "nervosité", "anxi(?:eux|euse|été)", "émotions?", "enthousias(?:te|me)",
+  // Good faith
+  "mensonges?", "mensong(?:er|ère)s?", `${PERSON} (?:ment|mentait|a menti|exagère|a exagéré|enjolive|triche|a triché)`, "malhonnête(?:té)?",
+  "mauvaise foi", "cv (?:est |semble |paraît )?(?:faux|falsifié|gonflé|embelli|trompeur)",
   "sa sincérité", `${PERSON} ${IS} à l'aise(?! (?:avec|sur|en|dans))`, "confiance en (?:lui|elle|soi)", "sûre? de (?:lui|elle|soi)",
   "personnalité(?! (?:morale|juridique))", "tempérament", "introvertie?", "introversion", "extravertie?", "extraversion",
   "timid(?:e|ité)", "(?:preuve de|a du|son) leadership", "charism(?:e|atique)", "arrogante?", "empath(?:ie|ique)", "souriante?",

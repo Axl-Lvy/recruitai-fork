@@ -7,6 +7,9 @@ export const formatDateTime = (iso: string) =>
 export const formatShortDate = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" }).format(new Date(iso));
 
+/** "2026-12-24": the day in Paris, for a date field. */
+export const parisDay = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(date);
+
 /** 12.5 -> "12,50 €" */
 export const formatEur = (amount: number) => `${amount.toFixed(2).replace(".", ",")} €`;
 
