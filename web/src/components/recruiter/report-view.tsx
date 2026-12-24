@@ -69,9 +69,11 @@ export function ReportView({ report }: { report: InterviewReport }) {
       </CardHeader>
       <CardContent className="space-y-6">
         <dl className="divide-y">
-          <Row label="Prénom donné">
-            <Facts items={one(d.name)} />
-          </Row>
+          {d.name && (
+            <Row label="Nom donné">
+              <Facts items={one(d.name)} />
+            </Row>
+          )}
           <Row label="Expérience">
             <Facts items={d.experience_sector} format={sectorLabel} />
           </Row>

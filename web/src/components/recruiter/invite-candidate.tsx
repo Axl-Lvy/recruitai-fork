@@ -23,6 +23,8 @@ function InviteForm({ jobId, onDone }: { jobId: string; onDone: () => void }) {
   const [reserved, reserveAction, reserving] = useActionState(reserveInvite, EMPTY);
   const [sent, sendAction, sending] = useActionState(sendReservedInvite, EMPTY);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [civility, setCivility] = useState("");
+  const typed = reserved.values ?? {};
 
   const link = sent.link ?? reserved.link;
   const email = sent.email ?? reserved.email;
@@ -49,6 +51,52 @@ function InviteForm({ jobId, onDone }: { jobId: string; onDone: () => void }) {
     <div className="space-y-4">
       <form action={reserveAction} className="space-y-3">
         <input type="hidden" name="jobId" value={jobId} />
+        <div className="grid gap-3 sm:grid-cols-[9rem_1fr_1fr]">
+          <Field>
+            <FieldLabel htmlFor={`civility-${jobId}`}>Civilité</FieldLabel>
+            <NativeSelect
+              id={`civility-${jobId}`}
+              name="civility"
+              required
+              // React empties the form after an error. A new menu then starts from what the recruiter chose.
+              key={typed.civility}
+              defaultValue={typed.civility ?? ""}
+              onChange={(event) => setCivility(event.target.value)}
+              className="w-full"
+            >
+              <NativeSelectOption value="" disabled>
+                Choisir
+              </NativeSelectOption>
+              <NativeSelectOption value="madame">Madame</NativeSelectOption>
+              <NativeSelectOption value="monsieur">Monsieur</NativeSelectOption>
+              <NativeSelectOption value="unspecified">Non précisée</NativeSelectOption>
+            </NativeSelect>
+          </Field>
+          <Field className="min-w-0">
+            <FieldLabel htmlFor={`first-name-${jobId}`}>
+              Prénom{civility !== "unspecified" && <span className="font-normal text-muted-foreground">(facultatif)</span>}
+            </FieldLabel>
+            <Input
+              id={`first-name-${jobId}`}
+              name="first_name"
+              required={civility === "unspecified"}
+              maxLength={60}
+              defaultValue={typed.first_name}
+              autoComplete="off"
+            />
+          </Field>
+          <Field className="min-w-0">
+            <FieldLabel htmlFor={`last-name-${jobId}`}>Nom</FieldLabel>
+            <Input
+              id={`last-name-${jobId}`}
+              name="last_name"
+              required
+              maxLength={60}
+              defaultValue={typed.last_name}
+              autoComplete="off"
+            />
+          </Field>
+        </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <Field className="min-w-0 flex-1">
             <FieldLabel htmlFor={`email-${jobId}`}>E-mail</FieldLabel>
@@ -59,12 +107,13 @@ function InviteForm({ jobId, onDone }: { jobId: string; onDone: () => void }) {
               required
               maxLength={254}
               placeholder="candidat@exemple.fr"
-              autoComplete="email"
+              defaultValue={typed.email}
+              autoComplete="off"
             />
           </Field>
           <Field className="w-full sm:w-28">
             <FieldLabel htmlFor={`attempts-${jobId}`}>Tentatives</FieldLabel>
-            <NativeSelect id={`attempts-${jobId}`} name="max_attempts" defaultValue="1" className="w-full">
+            <NativeSelect id={`attempts-${jobId}`} name="max_attempts" defaultValue={typed.max_attempts || "1"} className="w-full">
               {[1, 2, 3, 4, 5].map((n) => (
                 <NativeSelectOption key={n} value={String(n)}>
                   {n}
@@ -98,6 +147,11 @@ function InviteForm({ jobId, onDone }: { jobId: string; onDone: () => void }) {
               <XIcon />
             </Button>
           </div>
+          {reserved.greetedAs && (
+            <p className="text-sm text-muted-foreground">
+              L’intervieweur commencera par « Bonjour {reserved.greetedAs} ».
+            </p>
+          )}
           {notice && !emailed && <p className="text-sm text-muted-foreground">{notice}</p>}
           <code className="block truncate rounded-md bg-background px-2.5 py-1.5 text-xs">{link}</code>
           <div className="flex flex-wrap gap-2">

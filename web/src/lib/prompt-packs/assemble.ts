@@ -1,6 +1,7 @@
 import "server-only";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
+import { personalizeOpening, type CandidateIdentity } from "@/lib/interview/greeting";
 import { getPromptPack, packOpeningLine, type PromptPackMeta } from "@/lib/prompt-packs/registry";
 import {
   PROMPT_SECTION_DEFS,
@@ -48,6 +49,8 @@ function stripMetaHeadings(md: string): string {
     if (stripped.startsWith("**Variable produit")) continue;
     if (stripped.startsWith("**Source :**")) continue;
     if (stripped.startsWith("**Note :**") && (stripped.includes("Phoenix") || stripped.includes("Tavus"))) continue;
+    // Notes for the people who maintain the pack.
+    if (stripped.startsWith("- **Tests :**") || stripped.startsWith("- **Priorité :**")) continue;
     // Keep end_call guidance (Tavus system hang-up). Drop obsolete Phoenix tags only.
     if (stripped.includes("Phoenix") && !stripped.includes("end_call")) continue;
     lines.push(line);
@@ -110,6 +113,7 @@ function assembleFromParts(
   pack: PromptPackMeta,
   persona: string,
   overrides?: PromptOverridesV1 | null,
+  candidate?: CandidateIdentity | null,
 ): AssembledPromptPack {
   const parts: string[] = [HEADER];
   const used: string[] = [];
@@ -120,7 +124,7 @@ function assembleFromParts(
     used.push(def.key);
   }
   const template = resolveOpeningTemplate(pack, overrides);
-  const openingLine = template.replaceAll("{persona}", persona.trim() || "Audrey");
+  const openingLine = personalizeOpening(template.replaceAll("{persona}", persona.trim() || "Audrey"), candidate);
   const text = `${parts.join("").trim()}\n${openingBlock(openingLine)}`;
   return { text, sections: used, packId: pack.id, openingLine };
 }
@@ -133,11 +137,12 @@ export function assemblePromptPack(
   packOrId: string | PromptPackMeta,
   persona: string = "Audrey",
   overridesRaw?: unknown,
+  candidate?: CandidateIdentity | null,
 ): AssembledPromptPack | null {
   const pack = typeof packOrId === "string" ? getPromptPack(packOrId) : packOrId;
   if (!pack) return null;
   const overrides = sanitizePromptOverrides(overridesRaw);
-  return assembleFromParts(pack, persona, overrides);
+  return assembleFromParts(pack, persona, overrides, candidate);
 }
 
 /** @deprecated use assemblePromptPack — kept for packOpeningLine imports */

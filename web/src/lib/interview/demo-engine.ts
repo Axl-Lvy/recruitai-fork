@@ -2,6 +2,7 @@
 // Deterministic and rule-based: it follows the same outline as the real interviewer, records the
 // same typed facts and answers only from the job sheet. It is a demo, not a language model:
 // it understands common phrasings and otherwise keeps the candidate's own words.
+import { formalName, type CandidateIdentity } from "@/lib/interview/greeting";
 import { buildOpeningLine } from "@/lib/interview/prompt";
 import type { CandidateMemory, FactInput } from "@/lib/interview/memory";
 import { answerJobQuestion, type JobTopic } from "@/lib/interview/tools";
@@ -25,6 +26,7 @@ export interface DemoTurnInput {
   job: JobBrief;
   persona: string;
   memory: CandidateMemory;
+  candidate?: CandidateIdentity | null;
   /** Paris date (YYYY-MM-DD). Injected in tests. */
   today?: string;
 }
@@ -227,22 +229,23 @@ function ask(step: DemoStep, job: JobBrief): string {
   }
 }
 
-function closing(job: JobBrief, memory: CandidateMemory): string {
-  const name = memory.name?.normalized ? ` ${memory.name.normalized}` : "";
+function closing(job: JobBrief, memory: CandidateMemory, candidate?: CandidateIdentity | null): string {
+  const known = formalName(candidate) ?? memory.name?.normalized;
+  const name = known ? ` ${known}` : "";
   return `Merci${name}. Une personne de l'agence ${job.agency} lira le compte rendu et reviendra vers vous. Je ne prends aucune décision. Au revoir, et bonne journée.`;
 }
 
-export function demoOpening(job: JobBrief, persona: string): DemoTurnResult {
-  return { say: buildOpeningLine(job, persona), next: "intro", facts: [], done: false };
+export function demoOpening(job: JobBrief, persona: string, candidate?: CandidateIdentity | null): DemoTurnResult {
+  return { say: buildOpeningLine(job, persona, candidate), next: "intro", facts: [], done: false };
 }
 
 export function demoTurn(input: DemoTurnInput): DemoTurnResult {
-  const { step, job, memory } = input;
+  const { step, job, memory, candidate } = input;
   const text = input.text.trim().slice(0, 500);
   const n = normalizeText(text);
   const today = input.today ?? todayInParis();
 
-  if (step === "done") return { say: closing(job, memory), next: "done", facts: [], done: true };
+  if (step === "done") return { say: closing(job, memory, candidate), next: "done", facts: [], done: true };
   if (n.replace(/[^a-z0-9]/g, "").length < 2 || /^(euh+|hum+|hein|quoi|pardon)$/.test(n)) {
     return { say: `Je n'ai pas bien entendu. ${ask(step, job)}`, next: step, facts: [], done: false };
   }
@@ -250,11 +253,11 @@ export function demoTurn(input: DemoTurnInput): DemoTurnResult {
   // The last step is the candidate's own questions.
   if (step === "questions") {
     const noMore = /^(non|nan|rien|aucune|c'est bon|c'est tout|ca ira|tout est clair|pas de question)\b|pas (de|d'autres?) questions?|aucune (autre )?question|tout est clair|c'est tout bon/.test(n);
-    if (noMore && !/\?/.test(n)) return { say: closing(job, memory), next: "done", facts: [], done: true };
+    if (noMore && !/\?/.test(n)) return { say: closing(job, memory, candidate), next: "done", facts: [], done: true };
     const answer = answerJobQuestion(detectTopic(n), job);
     const facts: FactInput[] = [{ field: "candidate_question", raw: text }];
     if (memory.candidate_question.length + 1 >= MAX_CANDIDATE_QUESTIONS) {
-      return { say: `${spoken(answer)} ${closing(job, memory)}`, next: "done", facts, done: true };
+      return { say: `${spoken(answer)} ${closing(job, memory, candidate)}`, next: "done", facts, done: true };
     }
     return { say: `${spoken(answer)} Avez-vous une autre question ?`, next: "questions", facts, done: false };
   }

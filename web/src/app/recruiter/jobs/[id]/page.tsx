@@ -20,11 +20,14 @@ import { isSupportAdmin, requireRecruiter } from "@/lib/auth/dal";
 import { getAgency, getJob, jobBrief, listSessions } from "@/lib/db";
 import { formatJobSalary } from "@/lib/format";
 import { DEFAULT_PERSONA } from "@/lib/interview/prompt";
+import { personalizeOpening, type CandidateIdentity } from "@/lib/interview/greeting";
 import { loadPackSectionSnapshots } from "@/lib/prompt-packs/assemble";
 import { getPromptPack } from "@/lib/prompt-packs/registry";
 import { countJobVideos } from "@/lib/recording/lifecycle";
 
 export const metadata = { title: "Poste" };
+
+const EXAMPLE_CANDIDATE: CandidateIdentity = { civility: "monsieur", first_name: null, last_name: "Dupont" };
 
 export default function JobPage({ params }: PageProps<"/recruiter/jobs/[id]">) {
   return (
@@ -59,7 +62,7 @@ async function JobDetail({ params }: Pick<PageProps<"/recruiter/jobs/[id]">, "pa
   const persona = agency?.interviewer?.persona_name?.trim() || DEFAULT_PERSONA;
   const snapshot = pack ? loadPackSectionSnapshots(pack, brief.prompt_overrides) : null;
   const openingLine = snapshot
-    ? snapshot.openingTemplate.replaceAll("{persona}", persona)
+    ? personalizeOpening(snapshot.openingTemplate.replaceAll("{persona}", persona), EXAMPLE_CANDIDATE)
     : "";
 
   const facts: [string, string][] = [

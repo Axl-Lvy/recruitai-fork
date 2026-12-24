@@ -1,3 +1,4 @@
+import { personalizeOpening, type CandidateIdentity } from "@/lib/interview/greeting";
 import type { CandidateMemory } from "@/lib/interview/memory";
 import type { JobBrief } from "@/lib/job";
 import { voiceGender } from "@/lib/interview/voices";
@@ -38,22 +39,27 @@ function firstQuestion(job: JobBrief): string {
 }
 
 /**
- * Short natural opening: identity + job title + first question. Spoken once.
+ * Short formal opening: greeting by name + identity + job title. Spoken once.
  * Disclosure stays on the lobby screen, not in this line.
  * Prompt packs use their pack-specific opening template.
  */
-export function buildOpeningLine(job: JobBrief, persona: string = DEFAULT_PERSONA): string {
+export function buildOpeningLine(
+  job: JobBrief,
+  persona: string = DEFAULT_PERSONA,
+  candidate?: CandidateIdentity | null,
+): string {
   const pack = getPromptPack(job.prompt_pack_id ?? job.scenario_id);
   if (pack) {
     const template = job.prompt_overrides?.opening_template?.trim() || pack.openingTemplate;
-    return template.replaceAll("{persona}", persona.trim() || "Audrey");
+    return personalizeOpening(template.replaceAll("{persona}", persona.trim() || "Audrey"), candidate);
   }
   const title = spokenTitle(job);
   const de = /^[aeiouyàâäéèêëîïôöùûüh]/.test(title) ? "d'" : "de ";
-  return (
+  return personalizeOpening(
     `Bonjour, je suis ${persona}, votre assistante de recrutement IA. ` +
-    `Nous allons échanger pour le poste ${de}${title}. ` +
-    firstQuestion(job)
+      `Nous allons échanger pour le poste ${de}${title}. ` +
+      firstQuestion(job),
+    candidate,
   );
 }
 
@@ -228,8 +234,9 @@ export function buildSystemInstruction(
   job: JobBrief,
   persona: string = DEFAULT_PERSONA,
   voice?: string,
+  candidate?: CandidateIdentity | null,
 ): string {
-  const opening = buildOpeningLine(job, persona);
+  const opening = buildOpeningLine(job, persona, candidate);
   const objectives =
     job.interview_mode === "short_leadership"
       ? leadershipObjectives(job, opening)
@@ -246,17 +253,11 @@ export function buildSystemInstruction(
   ].join("\n\n");
 }
 
-/** Compact PAL-level prompt (no job sheet) for Tavus Full Pipeline reuse across jobs. */
-export function buildTavusPalSystemPrompt(persona: string = DEFAULT_PERSONA): string {
-  return [
-    buildIdentityBlock(persona),
-    personalityBlock(),
-    behavioralRules(),
-    `## Interview Objectives
-Les objectifs précis et la fiche poste arrivent dans le contexte de chaque conversation. Suis-les sans inventer.`,
-    closingBlock(),
-    safeguards(),
-    `## Languages
-Tu parles uniquement en français.`,
-  ].join("\n\n");
-}
+/**
+ * System prompt of the Tavus profile (PAL). All interviews share that profile, and changing it also changes
+ * the calls in progress: it must stay the same for every job, agency and candidate.
+ */
+export const TAVUS_PAL_PROMPT = `Tu conduis à l'oral, en français, un premier entretien de recrutement.
+Tu es une intelligence artificielle, et tu le dis si on te le demande.
+Tes instructions complètes arrivent dans le contexte de la conversation : ton nom, tes règles, la fiche du poste, le déroulement. Suis-les exactement, et n'invente rien.
+Tu parles uniquement en français. Perception visuelle et analyse émotionnelle désactivées.`;

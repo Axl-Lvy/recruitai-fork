@@ -10,7 +10,7 @@ import { supabaseAdmin, supabaseAuthClient } from "@/lib/db/client";
 import { agencyAdminId, canSetRecruiterRole, withRole } from "@/lib/auth/permissions";
 import {
   DEMO_ACCOUNT, DEMO_IDS, defaultInterviewer, jobBrief, normalizeAgency, normalizeSession,
-  withTiming, type SessionContext,
+  withTiming, type SessionContext, identityColumns,
 } from "@/lib/db/helpers";
 import type {
   Agency, AgencyBranding, AgencyInvite, DraftJobAdminRow, EndReason, InterviewConfig, InterviewEngineKind,
@@ -19,6 +19,7 @@ import type {
   UpdateRecruiterRoleResult,
 } from "@/lib/db/types";
 import { env } from "@/lib/env";
+import type { CandidateIdentity } from "@/lib/interview/greeting";
 import { applyFact, emptyMemory, type CandidateMemory, type FactInput } from "@/lib/interview/memory";
 import { AI_DISCLOSURE_TEMPLATE, DEFAULT_PERSONA } from "@/lib/interview/prompt";
 import { buildReportWithTranscriptEnrichment } from "@/lib/interview/report-memory";
@@ -578,7 +579,9 @@ export async function publicDemoJob(): Promise<Job | null> {
 
 async function insertSession(
   job: Job,
-  input: { label?: string; email?: string | null; invited?: boolean; maxAttempts?: number } = {},
+  input: {
+    label?: string; email?: string | null; candidate?: CandidateIdentity; invited?: boolean; maxAttempts?: number;
+  } = {},
 ): Promise<InterviewSession | null> {
   const config = check(
     await sb().from("interview_configs").select("id").eq("job_id", job.id).limit(1).maybeSingle(),
@@ -591,6 +594,7 @@ async function insertSession(
   const session: InterviewSession = {
     id: randomUUID(), agency_id: job.agency_id, job_id: job.id, interview_config_id: config.id,
     token: newToken(), candidate_label: label, candidate_email: email,
+    ...identityColumns(input.candidate),
     invited_at: input.invited ? t : null, is_synthetic: false,
     status: "created", mode: null, engine: null, end_reason: null, live_starts: 0,
     max_attempts: maxAttempts, attempts_used: 0, memory: emptyMemory(),
@@ -602,13 +606,16 @@ async function insertSession(
 
 export async function createSession(
   agencyId: string,
-  input: { jobId: string; candidateEmail?: string; candidateLabel?: string; maxAttempts?: number },
+  input: {
+    jobId: string; candidateEmail?: string; candidateLabel?: string; candidate?: CandidateIdentity; maxAttempts?: number;
+  },
 ): Promise<InterviewSession | null> {
   const job = await getJob(agencyId, input.jobId);
   if (!job || job.status !== "open") return null;
   return insertSession(job, {
     label: input.candidateLabel,
     email: input.candidateEmail,
+    candidate: input.candidate,
     invited: Boolean(input.candidateEmail),
     maxAttempts: input.maxAttempts,
   });

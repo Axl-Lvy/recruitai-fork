@@ -13,7 +13,7 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { defaultBranding } from "@/lib/branding";
 import {
   DEMO_ACCOUNT, DEMO_IDS, UNTIMED, defaultInterviewer, durationSeconds, jobBrief, normalizeAgency, normalizeSession,
-  withTiming, type SessionContext,
+  withTiming, type SessionContext, identityColumns,
 } from "@/lib/db/helpers";
 import { readDurableBag, writeDurableBag } from "@/lib/db/persist";
 import { agencyAdminId, canSetRecruiterRole, withRole } from "@/lib/auth/permissions";
@@ -25,6 +25,7 @@ import type {
   UpdateRecruiterRoleResult,
 } from "@/lib/db/types";
 import { env } from "@/lib/env";
+import type { CandidateIdentity } from "@/lib/interview/greeting";
 import { applyFact, emptyMemory, type CandidateMemory, type FactInput } from "@/lib/interview/memory";
 import { AI_DISCLOSURE_TEMPLATE, DEFAULT_PERSONA } from "@/lib/interview/prompt";
 import { buildReport, reportDeclaredEmpty } from "@/lib/interview/report";
@@ -246,7 +247,7 @@ function seedSyntheticCandidates(store: Store, job: Job, config: InterviewConfig
     const completed = minutesAgo(person.startedAgo - person.minutes);
     const session: InterviewSession = {
       id: randomUUID(), agency_id: job.agency_id, job_id: job.id, interview_config_id: config.id,
-      token: person.token, candidate_label: person.label, candidate_email: null, invited_at: null, is_synthetic: true,
+      token: person.token, candidate_label: person.label, candidate_email: null, ...identityColumns(), invited_at: null, is_synthetic: true,
       status: "completed", mode: "avatar", engine: "gemini", end_reason: "completed", live_starts: 1,
       max_attempts: 1, attempts_used: 1, memory,
       recruiter_status: "to_review", recruiter_rating: null, is_favorite: false, next_action: null,
@@ -284,7 +285,7 @@ function seedSyntheticCandidates(store: Store, job: Job, config: InterviewConfig
   // One invitation that has not been used yet.
   store.sessions.push({
     id: randomUUID(), agency_id: job.agency_id, job_id: job.id, interview_config_id: config.id,
-    token: newToken(), candidate_label: "Candidat C-104 (synthétique)", candidate_email: null, invited_at: null,
+    token: newToken(), candidate_label: "Candidat C-104 (synthétique)", candidate_email: null, ...identityColumns(), invited_at: null,
     is_synthetic: true, status: "created", mode: null, engine: null, end_reason: null, live_starts: 0,
     max_attempts: 1, attempts_used: 0, memory: emptyMemory(),
     recruiter_status: "to_review", recruiter_rating: null, is_favorite: false, next_action: null,
@@ -719,7 +720,9 @@ export async function publicDemoJob(): Promise<Job | null> {
 
 function insertSession(
   job: Job,
-  input: { label?: string; email?: string | null; invited?: boolean; maxAttempts?: number } = {},
+  input: {
+    label?: string; email?: string | null; candidate?: CandidateIdentity; invited?: boolean; maxAttempts?: number;
+  } = {},
 ): InterviewSession | null {
   const store = db();
   const config = store.interview_configs.find((c) => c.job_id === job.id);
@@ -731,6 +734,7 @@ function insertSession(
   const session: InterviewSession = {
     id: randomUUID(), agency_id: job.agency_id, job_id: job.id, interview_config_id: config.id,
     token: newToken(), candidate_label: label, candidate_email: email,
+    ...identityColumns(input.candidate),
     invited_at: input.invited ? t : null, is_synthetic: false,
     status: "created", mode: null, engine: null, end_reason: null, live_starts: 0,
     max_attempts: maxAttempts, attempts_used: 0, memory: emptyMemory(),
@@ -745,13 +749,16 @@ function insertSession(
 /** New interview link for a job of this agency. Only open jobs accept new interviews. */
 export async function createSession(
   agencyId: string,
-  input: { jobId: string; candidateEmail?: string; candidateLabel?: string; maxAttempts?: number },
+  input: {
+    jobId: string; candidateEmail?: string; candidateLabel?: string; candidate?: CandidateIdentity; maxAttempts?: number;
+  },
 ): Promise<InterviewSession | null> {
   const job = db().jobs.find((j) => j.id === input.jobId && j.agency_id === agencyId);
   if (!job || job.status !== "open") return null;
   return insertSession(job, {
     label: input.candidateLabel,
     email: input.candidateEmail,
+    candidate: input.candidate,
     invited: Boolean(input.candidateEmail),
     maxAttempts: input.maxAttempts,
   });

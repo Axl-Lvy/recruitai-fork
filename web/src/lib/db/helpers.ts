@@ -5,6 +5,7 @@ import type {
 } from "@/lib/db/types";
 import { withBranding } from "@/lib/branding";
 import { env } from "@/lib/env";
+import type { CandidateIdentity } from "@/lib/interview/greeting";
 import { DEFAULT_PERSONA, renderDisclosure } from "@/lib/interview/prompt";
 import { toJobBrief, type JobBrief } from "@/lib/job";
 import { recordingAvailable } from "@/lib/recording/policy";
@@ -81,6 +82,9 @@ export function normalizeSession(row: InterviewSession): InterviewSession {
   return {
     ...row,
     candidate_email: row.candidate_email ?? null,
+    candidate_civility: row.candidate_civility ?? null,
+    candidate_first_name: row.candidate_first_name ?? null,
+    candidate_last_name: row.candidate_last_name ?? null,
     invited_at: row.invited_at ?? null,
     engine: row.engine ?? null,
     end_reason: row.end_reason ?? null,
@@ -93,6 +97,18 @@ export function normalizeSession(row: InterviewSession): InterviewSession {
     next_action: row.next_action ?? null,
   };
 }
+
+export const candidateIdentity = (session: InterviewSession): CandidateIdentity => ({
+  civility: session.candidate_civility,
+  first_name: session.candidate_first_name,
+  last_name: session.candidate_last_name,
+});
+
+export const identityColumns = (candidate?: CandidateIdentity | null) => ({
+  candidate_civility: candidate?.civility ?? null,
+  candidate_first_name: candidate?.first_name ?? null,
+  candidate_last_name: candidate?.last_name ?? null,
+});
 
 export const UNTIMED = { started_at: null, duration_seconds: null, conversation_id: null };
 

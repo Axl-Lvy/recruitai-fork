@@ -16,6 +16,7 @@ function session(patch: Partial<InterviewSession> = {}): InterviewSession {
   return {
     id: "s1", agency_id: "a1", job_id: "j1", interview_config_id: "c1", token: "tok-1",
     candidate_label: "Candidat test", candidate_email: null, invited_at: null, is_synthetic: true,
+    candidate_civility: null, candidate_first_name: null, candidate_last_name: null,
     status: "created", mode: null, engine: null, end_reason: null, live_starts: 0,
     max_attempts: 1, attempts_used: 0, memory: emptyMemory(),
     recruiter_status: "to_review", recruiter_rating: null, is_favorite: false, next_action: null,

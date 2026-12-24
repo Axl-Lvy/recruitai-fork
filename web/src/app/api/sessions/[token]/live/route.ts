@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { fail, handleError, readJson } from "@/lib/api";
 import { getSessionContext, markStarted } from "@/lib/db";
+import { candidateIdentity } from "@/lib/db/helpers";
 import { linkConversation, saveConsent } from "@/lib/db/replay";
 import { env } from "@/lib/env";
 import { createLiveToken } from "@/lib/gemini/token";
@@ -71,6 +72,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
   const interviewer = agency.interviewer;
   const runtime = resolveAgencyVisioRuntime(interviewer);
   const persona = runtime.persona;
+  const candidate = candidateIdentity(session);
   const planned = plannedExperience(interviewer);
   const pack = getPromptPack(brief.prompt_pack_id ?? brief.scenario_id);
 
@@ -95,6 +97,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
         resume: session.status === "in_progress" ? session.memory : undefined,
         callback,
         recorded,
+        candidate,
       });
       if (callback) {
         await linkConversation({
@@ -147,6 +150,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
         voice,
         resume: resumed ? session.memory : undefined,
         recorded,
+        candidate,
       });
       await markStarted(token, "audio", "gemini");
       return Response.json({
@@ -173,6 +177,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
       voice,
       resume: resumed ? session.memory : undefined,
       recorded,
+      candidate,
     });
     await markStarted(token, "audio", "gemini");
     return Response.json({
