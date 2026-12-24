@@ -52,7 +52,9 @@ export const mockAts: AtsStore = {
     const row = mockDb().candidates.find((c) => c.id === id && c.agency_id === agencyId);
     if (!row || row.erasing_at) return;
     const missing = Object.entries(details).filter(([key]) => row[key as keyof typeof details] === null);
-    Object.assign(row, Object.fromEntries(missing));
+    const filled = Object.fromEntries(missing) as typeof details;
+    if (filled.email) refuseDuplicate(agencyId, filled.email);
+    Object.assign(row, filled);
     saveMockDb();
   },
   async startErasing(agencyId, id, before) {

@@ -56,10 +56,11 @@ afterEach(() => vi.restoreAllMocks());
 afterAll(cleanup);
 
 const PDF = "%PDF-1.7 un CV";
-async function send(content: string | null = PDF, jobId?: string, name = "Mon CV.pdf") {
+async function send(content: string | null = PDF, jobId?: string, name = "Mon CV.pdf", candidateId?: string) {
   const form = new FormData();
   if (content !== null) form.set("file", new File([content], name));
   if (jobId) form.set("jobId", jobId);
+  if (candidateId) form.set("candidateId", candidateId);
   const res = await route.POST(new Request("http://localhost/x", { method: "POST", body: form }));
   return { status: res.status, body: (await res.json()) as ImportResult };
 }
@@ -142,6 +143,98 @@ describe("import of a CV", () => {
     vi.spyOn(store, "updateApplication").mockRejectedValueOnce(new Error("base indisponible"));
     expect((await send(PDF, mine.job.id)).body.status).toBe("created");
     expect(await queries.loadBoard(mine.agencyId, mine.job.id)).toMatchObject([{ match: { state: "failed" } }]);
+  });
+});
+
+describe("CV sent for one candidate", () => {
+  const sendFor = (id: string, jobId?: string) => send(PDF, jobId, undefined, id);
+  const cvsOf = (id: string) => ats.listCvs(mine.agencyId, [id]);
+
+  it("is added to the record, which only gets what it misses", async () => {
+    const { candidate } = await newCandidate(mine, { email: "lea.martin@example.test", cv: null });
+    const { body } = await sendFor(candidate.id);
+    expect(body).toEqual({
+      status: "merged", candidateId: candidate.id, label: "Paul Durand", message: "Le CV a été ajouté à la fiche de Paul Durand.",
+    });
+    expect(await ats.getCandidate(mine.agencyId, candidate.id)).toMatchObject({ first_name: "Paul", phone: "06 12 34 56 78" });
+    // Known for a job already: no spontaneous application, and the job is compared with the new CV.
+    expect(await ats.listApplications(mine.agencyId, { candidateIds: [candidate.id] })).toHaveLength(1);
+    expect(later.tasks).toHaveLength(1);
+  });
+
+  it("is added despite another e-mail, says so, and keeps the one of the record", async () => {
+    const { candidate } = await newCandidate(mine, { email: "paul@example.test", cv: null });
+    const { body } = await sendFor(candidate.id, mine.job.id);
+    expect(body).toMatchObject({ status: "merged", candidateId: candidate.id });
+    expect(body.message).toContain("un autre e-mail (lea.martin@example.test) : la fiche garde paul@example.test.");
+    expect((await ats.getCandidate(mine.agencyId, candidate.id))?.email).toBe("paul@example.test");
+    expect(await cvsOf(candidate.id)).toHaveLength(1);
+    expect(await ats.listCandidates(mine.agencyId)).toHaveLength(1);
+  });
+
+  it("gives its e-mail to a record without any", async () => {
+    const { candidate } = await newCandidate(mine, { email: null, cv: null });
+    // The same person in another agency is another record.
+    await newCandidate(other, { email: "lea.martin@example.test" });
+    expect((await sendFor(candidate.id)).body.message).toBe("Le CV a été ajouté à la fiche de Paul Durand, avec son e-mail.");
+    expect((await ats.getCandidate(mine.agencyId, candidate.id))?.email).toBe("lea.martin@example.test");
+  });
+
+  it("says when nobody knows the e-mail", async () => {
+    const { candidate } = await newCandidate(mine, { email: null, cv: null });
+    cv = () => cvAnswer({ email: null });
+    expect((await sendFor(candidate.id)).body).toMatchObject({ status: "merged", message: expect.stringContaining("complétez la fiche") });
+  });
+
+  it.each([["paul@example.test"], [null]])("is refused when its e-mail is the one of another candidate (record: %s)", async (email) => {
+    const { candidate } = await newCandidate(mine, { email, cv: null });
+    const { candidate: lea } = await newCandidate(mine, { email: "lea.martin@example.test", cv: null });
+    const { body } = await sendFor(candidate.id, mine.job.id);
+    expect(body).toEqual({ status: "failed", message: expect.stringContaining("celui d’un autre candidat") });
+    for (const before of [candidate, lea]) {
+      expect(await ats.getCandidate(mine.agencyId, before.id)).toEqual(before);
+      expect(await cvsOf(before.id)).toEqual([]);
+    }
+    expect(await cvFiles()).toEqual([]);
+    expect(later.tasks).toEqual([]);
+  });
+
+  it("is taken back when the e-mail is taken at the last moment", async () => {
+    const { candidate } = await newCandidate(mine, { email: null, cv: null, spontaneous: true });
+    const addCv = store.addCv;
+    vi.spyOn(store, "addCv").mockImplementationOnce(async (row) => {
+      await newCandidate(mine, { email: "lea.martin@example.test", cv: null, spontaneous: true });
+      return addCv(row);
+    });
+    expect((await sendFor(candidate.id, mine.job.id)).body.message).toContain("celui d’un autre candidat");
+    expect(await ats.getCandidate(mine.agencyId, candidate.id)).toEqual(candidate);
+    expect(await cvsOf(candidate.id)).toEqual([]);
+    expect(await cvFiles()).toEqual([]);
+    expect(await ats.listApplications(mine.agencyId, { jobId: mine.job.id })).toEqual([]);
+  });
+
+  it("is refused without asking the model for an unknown, foreign or erased candidate", async () => {
+    const { candidate: foreign } = await newCandidate(other);
+    const { candidate: erased } = await newCandidate(mine, { cv: null });
+    await ats.startErasing(mine.agencyId, erased.id);
+    for (const [id, message] of [
+      [randomUUID(), /introuvable/], ["../x", /introuvable/], [foreign.id, /introuvable/], [erased.id, /suppression définitive/],
+    ] as const) {
+      expect((await sendFor(id)).body).toEqual({ status: "failed", message: expect.stringMatching(message) });
+    }
+    expect(gemini.generateGeminiJson).not.toHaveBeenCalled();
+    expect(await cvFiles()).toEqual([]);
+  });
+
+  it("adds nothing to a candidate erased while the CV is read", async () => {
+    const { candidate } = await newCandidate(mine, { cv: null });
+    gemini.generateGeminiJson.mockImplementationOnce(async () => {
+      await ats.startErasing(mine.agencyId, candidate.id);
+      return cvAnswer();
+    });
+    expect((await sendFor(candidate.id)).body).toMatchObject({ status: "failed", message: expect.stringMatching(/suppression définitive/) });
+    expect(await cvsOf(candidate.id)).toEqual([]);
+    expect(await ats.listCandidates(mine.agencyId)).toHaveLength(1);
   });
 });
 

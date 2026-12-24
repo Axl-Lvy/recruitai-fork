@@ -91,6 +91,15 @@ describe("a candidate being completed or erased", () => {
     });
   });
 
+  it("fills an e-mail only when it is free", async () => {
+    const [empty, owner] = [await ats.createCandidate(candidate({ email: null })), await ats.createCandidate(candidate())];
+    await expect(ats.fillCandidate(agencyId, empty.id, { email: owner.email })).rejects.toBeInstanceOf(DuplicateEmailError);
+    const email = `free-${randomUUID()}@example.test`;
+    await ats.fillCandidate(agencyId, empty.id, { email });
+    await ats.fillCandidate(agencyId, empty.id, { email: `other-${email}` });
+    expect((await ats.getCandidate(agencyId, empty.id))?.email).toBe(email);
+  });
+
   it("changes nothing after the mark, and finds it again", async () => {
     const c = await ats.createCandidate(candidate({ phone: null }));
     expect(await ats.startErasing(otherAgency, c.id)).toBeNull();

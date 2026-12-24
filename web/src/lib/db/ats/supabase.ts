@@ -92,7 +92,7 @@ export const supabaseAts: AtsStore = {
     const results = await Promise.all(given.map(([key, value]) =>
       sb().from("candidates").update({ [key]: value })
         .eq("id", id).eq("agency_id", agencyId).is("erasing_at", null).is(key, null)));
-    results.forEach(check);
+    results.forEach(checkEmail);
   },
   async startErasing(agencyId, id, before) {
     const q = sb().from("candidates").update({ erasing_at: new Date().toISOString() }).eq("id", id).eq("agency_id", agencyId);

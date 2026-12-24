@@ -54,7 +54,10 @@ export interface CandidateFile {
 
 /** Result of one imported file. */
 export interface ImportResult {
-  /** « incomplete »: created without an e-mail. « merged »: the CV was added to an existing candidate. */
+  /**
+   * « incomplete »: created without an e-mail. « merged »: the CV was added to an existing candidate. When it was sent
+   * for this candidate, `message` says if its e-mail differs from the record.
+   */
   status: "created" | "merged" | "incomplete" | "failed";
   candidateId?: string;
   label?: string;

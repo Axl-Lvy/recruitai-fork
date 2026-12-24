@@ -84,8 +84,8 @@ export interface AtsStore {
   listCandidates(agencyId: string, filter?: { archived?: boolean; ids?: string[] }): Promise<Candidate[]>;
   /** Returns null, and changes nothing, once the candidate is being erased. */
   updateCandidate(agencyId: string, id: string, patch: CandidatePatch): Promise<Candidate | null>;
-  /** Writes each detail only where the record is empty at that moment. */
-  fillCandidate(agencyId: string, id: string, details: Partial<Omit<CandidateDetails, "email">>): Promise<void>;
+  /** Writes each detail only where the record is empty at that moment. Throws DuplicateEmailError like createCandidate. */
+  fillCandidate(agencyId: string, id: string, details: Partial<CandidateDetails>): Promise<void>;
   /** Marks the candidate before the erasure. With `before`, returns null if the person was in contact since. */
   startErasing(agencyId: string, id: string, before?: string): Promise<Candidate | null>;
   /** Also deletes the CVs and applications (rows only: files and interviews are the caller's job). */

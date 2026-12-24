@@ -11,7 +11,10 @@ const MAX_BODY_BYTES = MAX_CV_BYTES + 64 * 1024;
 
 const refused = (message: string, status: number) => Response.json(failedImport(message), { status });
 
-/** Imports one CV. Every answer is an ImportResult: a file that cannot be imported is « failed » with its reason. */
+/**
+ * Imports one CV, for the candidate `candidateId` when it is given. Every answer is an ImportResult: a file that
+ * cannot be imported is « failed » with its reason.
+ */
 export async function POST(req: Request) {
   const auth = await recruiterOr401();
   if ("error" in auth) return auth.error;
@@ -26,6 +29,7 @@ export async function POST(req: Request) {
   const file = form?.get("file");
   if (!(file instanceof File)) return refused("Choisissez un CV au format PDF.", 400);
   const jobId = String(form?.get("jobId") ?? "").trim() || null;
+  const candidateId = String(form?.get("candidateId") ?? "").trim() || null;
   const bytes = new Uint8Array(await file.arrayBuffer());
-  return Response.json(await importCv(agencyId, { name: file.name, bytes }, jobId));
+  return Response.json(await importCv(agencyId, { name: file.name, bytes }, jobId, candidateId));
 }
