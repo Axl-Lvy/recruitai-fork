@@ -14,7 +14,7 @@ export function JobPrompt({ jobId, brief, persona }: { jobId: string; brief: Job
       jobId={jobId}
       openingTemplate={snapshot.openingTemplate}
       defaultOpeningTemplate={snapshot.defaultOpeningTemplate}
-      sections={snapshot.sections.map((s) => ({ ...s, body: s.body.replaceAll("{persona}", persona) }))}
+      sections={snapshot.sections.map((s) => (s.locked ? { ...s, body: s.body.replaceAll("{persona}", persona) } : s))}
       assembledPreview={resolveSystemInstruction(brief, persona)}
     />
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useState } from "react";
 import { CheckIcon, ChevronDownIcon, EyeIcon, Loader2Icon, LockIcon, RotateCcwIcon } from "lucide-react";
 import { EMPTY_FORM } from "@/app/actions/form-state";
 import { saveJobPrompt } from "@/app/actions/jobs";
@@ -53,13 +53,6 @@ function JobPromptEditor({
   const [state, action, pending] = useActionState(saveJobPrompt, EMPTY_FORM);
   const [tab, setTab] = useState<"edit" | "preview">("edit");
 
-  const initial = useMemo(() => {
-    const map: Record<string, string> = { opening_template: openingTemplate };
-    for (const s of sections) map[`section_${s.key}`] = s.body;
-    return map;
-  }, [openingTemplate, sections]);
-
-  const values = { ...initial, ...(state.values ?? {}) };
   const customRules = openingTemplate !== defaultOpeningTemplate || sections.some((s) => s.locked && s.customized);
 
   return (
@@ -109,7 +102,7 @@ function JobPromptEditor({
         <Field>
           <div className="mb-1.5 flex items-center gap-2">
             <FieldLabel htmlFor="opening_template">Ouverture</FieldLabel>
-            {values.opening_template?.trim() !== defaultOpeningTemplate.trim() && (
+            {openingTemplate !== defaultOpeningTemplate && (
               <Badge variant="outline">personnalisé</Badge>
             )}
           </div>
@@ -118,9 +111,11 @@ function JobPromptEditor({
             l’intervieweur, et l’annonce qu’il est une intelligence artificielle.
           </FieldDescription>
           <Textarea
+            key={openingTemplate}
             id="opening_template"
             name="opening_template"
-            defaultValue={values.opening_template}
+            defaultValue={openingTemplate}
+            maxLength={600}
             rows={3}
             className="mt-2 font-mono text-sm"
           />
@@ -147,9 +142,10 @@ function JobPromptEditor({
                     </div>
                   ) : (
                     <Textarea
+                      key={section.body}
                       name={field}
                       aria-label={section.label}
-                      defaultValue={values[field]}
+                      defaultValue={section.body}
                       rows={8}
                       placeholder="Rien à ajouter pour ce poste."
                       className="font-mono text-sm leading-relaxed"

@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { CircleCheckIcon } from "lucide-react";
+import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { JobFactsList } from "@/components/recruiter/job-facts";
 import { JobPrompt } from "@/components/recruiter/job-prompt";
 import { JobReviewForm } from "@/components/recruiter/job-review-form";
 import { PageBody, PageHeader, PageIntro, PageSkeleton } from "@/components/recruiter/page-header";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireOwner } from "@/lib/auth/dal";
 import { getAgency, getJob, jobBrief } from "@/lib/db";
 import { keyPointsFor } from "@/lib/interview/key-points";
 import { DEFAULT_PERSONA } from "@/lib/interview/prompt";
+import { sensitiveSentences } from "@/lib/interview/sensitive-topics";
 
 export const metadata = { title: "Vérifier le poste" };
 
@@ -35,6 +36,8 @@ async function Review({ params }: Pick<PageProps<"/recruiter/jobs/[id]/review">,
   if (!job) notFound();
   if (job.facts.job_origin !== "brief_import") redirect(`/recruiter/jobs/${job.id}`);
   const brief = jobBrief(job);
+  const context = job.facts.prompt_overrides?.sections?.job_context ?? "";
+  const doubtful = [job.facts.tasks, job.facts.experience, context].flatMap(sensitiveSentences);
 
   return (
     <>
@@ -53,12 +56,25 @@ async function Review({ params }: Pick<PageProps<"/recruiter/jobs/[id]/review">,
           <AlertDescription>Le poste est ouvert : vous pouvez déjà inviter des candidats.</AlertDescription>
         </Alert>
       )}
+      {doubtful.length > 0 && (
+        <Alert>
+          <TriangleAlertIcon />
+          <AlertTitle>À relire : ces phrases semblent porter sur un critère interdit à l’embauche</AlertTitle>
+          <AlertDescription>
+            <ul className="list-disc space-y-1 pl-4">
+              {doubtful.map((sentence, i) => (
+                <li key={i}>{sentence}</li>
+              ))}
+            </ul>
+            <p>Âge, origine, santé, situation familiale… Retirez-les si elles parlent du candidat et non du travail.</p>
+          </AlertDescription>
+        </Alert>
+      )}
       <JobReviewForm
-        key={job.updated_at}
         jobId={job.id}
         title={job.facts.job_title}
         tasks={job.facts.tasks ?? ""}
-        context={job.facts.prompt_overrides?.sections?.job_context ?? ""}
+        context={context}
         keyPoints={keyPointsFor(job.facts)}
       />
       <Card>

@@ -7,3 +7,4 @@ export const MAX_BRIEF_TEXT = 40_000;
 
 export const MAX_KEY_POINTS = 12;
 export const MAX_KEY_POINT_LENGTH = 80;
+export const MAX_SALARY_NOTE = 400;

@@ -15,7 +15,10 @@ import { Textarea } from "@/components/ui/textarea";
 
 type Props = { jobId: string; title: string; tasks: string; context: string; keyPoints: string[] };
 
-/** What the recruiter can check after the creation. The job is already open: leaving without saving is fine. */
+/**
+ * What the recruiter can check after the creation. The job is already open: leaving without saving is fine.
+ * Each field has its saved value as key: a save elsewhere on the page only replaces the field that it changed.
+ */
 export function JobReviewForm({ jobId, title, tasks, context, keyPoints }: Props) {
   const [state, action, pending] = useActionState(saveJobReview, EMPTY_FORM);
   const errors = state.fieldErrors ?? {};
@@ -30,7 +33,7 @@ export function JobReviewForm({ jobId, title, tasks, context, keyPoints }: Props
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <KeyPointsField initial={keyPoints} error={errors.key_points} />
+          <KeyPointsField key={keyPoints.join("\n")} initial={keyPoints} error={errors.key_points} />
         </CardContent>
       </Card>
 
@@ -43,17 +46,17 @@ export function JobReviewForm({ jobId, title, tasks, context, keyPoints }: Props
           <FieldGroup>
             <Field data-invalid={Boolean(errors.job_title)}>
               <FieldLabel htmlFor="job_title">Intitulé</FieldLabel>
-              <Input id="job_title" name="job_title" defaultValue={title} maxLength={120} required aria-invalid={Boolean(errors.job_title)} />
+              <Input key={title} id="job_title" name="job_title" defaultValue={title} maxLength={120} required aria-invalid={Boolean(errors.job_title)} />
               {errors.job_title && <FieldError>{errors.job_title}</FieldError>}
             </Field>
             <Field data-invalid={Boolean(errors.tasks)}>
               <FieldLabel htmlFor="tasks">Missions</FieldLabel>
-              <Textarea id="tasks" name="tasks" defaultValue={tasks} rows={3} aria-invalid={Boolean(errors.tasks)} />
+              <Textarea key={tasks} id="tasks" name="tasks" defaultValue={tasks} rows={3} aria-invalid={Boolean(errors.tasks)} />
               {errors.tasks && <FieldError>{errors.tasks}</FieldError>}
             </Field>
             <Field data-invalid={Boolean(errors.context)}>
               <FieldLabel htmlFor="context">Contexte</FieldLabel>
-              <Textarea id="context" name="context" defaultValue={context} rows={8} aria-invalid={Boolean(errors.context)} />
+              <Textarea key={context} id="context" name="context" defaultValue={context} rows={8} aria-invalid={Boolean(errors.context)} />
               {errors.context ? (
                 <FieldError>{errors.context}</FieldError>
               ) : (
