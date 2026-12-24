@@ -7,6 +7,7 @@ import {
   ANALYSIS_RESPONSE_SCHEMA, buildAnalysisPrompt, silentAnalysis, validateAnalysis, type InterviewAnalysis,
 } from "@/lib/interview/analysis";
 import { enrichMemoryFromTranscript } from "@/lib/interview/extract-facts";
+import { isIncompleteInterview } from "@/lib/interview/incomplete";
 import { keyPointsFor } from "@/lib/interview/key-points";
 import { emptyMemory } from "@/lib/interview/memory";
 import { buildReport, type InterviewReport } from "@/lib/interview/report";
@@ -34,16 +35,20 @@ async function rebuiltReport(
   });
 }
 
-/** Analyzes one finished attempt and saves the result. Throws when the model fails. */
+/**
+ * Analyzes one finished attempt and saves the result. Throws when the model fails.
+ * Too little was said in an "incomplete" attempt: nothing is sent to the model and nothing is saved.
+ */
 export async function analyzeAttempt(
   agencyId: string, sessionId: string, attempt: number,
-): Promise<InterviewAnalysis | null> {
+): Promise<InterviewAnalysis | "incomplete" | null> {
   const session = await getSession(agencyId, sessionId);
   if (!session) return null;
   const [job, report, turns] = await Promise.all([
     getJob(agencyId, session.job_id), getReport(sessionId, attempt), getTranscript(sessionId, attempt),
   ]);
   if (!job || !report) return null;
+  if (isIncompleteInterview(report.content, turns)) return "incomplete";
 
   const brief = jobOfInterview(job, report.content);
   if (turns.some((t) => t.started_at)) {

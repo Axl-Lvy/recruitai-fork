@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CandidateIdentity } from "@/lib/interview/greeting";
 import { emptyMemory, type CandidateMemory } from "@/lib/interview/memory";
@@ -29,6 +31,30 @@ describe("recordingNote", () => {
     expect(recordingNote(false)).toMatch(/n'est pas enregistrée/);
     for (const recorded of [true, false]) expect(recordingNote(recorded)).toMatch(/priorité sur toute autre/);
   });
+
+  it("answers truthfully when the candidate asks about an evaluation", () => {
+    for (const recorded of [true, false]) {
+      expect(recordingNote(recorded)).toMatch(/appréciation par critère du poste, sans note globale ni décision automatique/);
+    }
+  });
+});
+
+it("tells the candidate about the speech measures, before the call and on request", () => {
+  const measures = /débit, la longueur des réponses, les hésitations et le temps de réflexion.*aucun critère/;
+  const brief = readFileSync(path.join(__dirname, "../../components/interview/brief.tsx"), "utf8");
+  expect(brief).toMatch(measures);
+  expect(brief).toContain('href="/confidentialite"');
+  for (const recorded of [true, false]) expect(recordingNote(recorded)).toMatch(measures);
+});
+
+it("never says on the site that nothing is appreciated", () => {
+  const files = [
+    "app/page.tsx", "components/site/landing/hero.tsx", "../seo/fiche-client.json",
+    "../seo/pages/entretien-video-ia-recrutement.md", "../seo/pages/logiciel-entretien-ia.md",
+  ];
+  for (const file of files) {
+    expect(readFileSync(path.join(__dirname, "../..", file), "utf8"), file).not.toMatch(/(?:0|aucune|sans) note(?! globale)|ne note pas/i);
+  }
 });
 
 describe("Tavus prompt", () => {
@@ -109,4 +135,12 @@ it("promises nothing that the recording contradicts", () => {
   expect(AI_DISCLOSURE_TEMPLATE).not.toContain("jamais l'audio ni la vidéo");
   expect(AI_DISCLOSURE_TEMPLATE).toContain("La vidéo n'est enregistrée que si vous l'acceptez.");
   expect(assemblePromptPack(PROMPT_PACKS[0].id, "Audrey")?.text).not.toMatch(/pas d.enregistrement/i);
+});
+
+it("tells the candidate about the level per criterion, in new and in saved disclosures", () => {
+  expect(AI_DISCLOSURE_TEMPLATE).not.toContain("ne note pas");
+  const migration = path.join(__dirname, "../../../../supabase/migrations/20261224100000_interview_review.sql");
+  const [before, after] = [...readFileSync(migration, "utf8").matchAll(/^ {5}'(.+)',?$/gm)].map((m) => m[1].replaceAll("''", "'"));
+  expect(before).toContain("ne note pas");
+  expect(AI_DISCLOSURE_TEMPLATE).toContain(after);
 });

@@ -184,7 +184,7 @@ describe("reports and exports", () => {
   it("exports a salary that is not hourly", () => {
     const content = build({ ...job, salary_note: "2 100 € brut par mois" });
     expect(content.job.salary_note).toBe("2 100 € brut par mois");
-    const pdf = Buffer.from(buildInterviewPdf(session, asReport(content), [])).toString("latin1");
+    const pdf = Buffer.from(buildInterviewPdf({ session, reports: [asReport(content)], transcript: [] })).toString("latin1");
     expect(pdf).toContain("2 100 ");
     expect(pdf).toContain("brut par mois");
     expect(readReport({ ...content, job: { ...content.job, salary_note: "Non renseigné" } }).job.salary_note).toBeNull();
@@ -192,9 +192,9 @@ describe("reports and exports", () => {
 
   it("prints a dash in the exports", () => {
     const report = asReport(build(job));
-    const pdf = Buffer.from(buildInterviewPdf(session, report, [])).toString("latin1");
-    const csv = buildInterviewCsv(session, report, []);
-    const json = JSON.stringify(buildInterviewExport({ session, report, transcript: [], audience: "recruiter" }).report);
+    const pdf = Buffer.from(buildInterviewPdf({ session, reports: [report], transcript: [] })).toString("latin1");
+    const csv = buildInterviewCsv({ session, reports: [report], transcript: [] });
+    const json = JSON.stringify(buildInterviewExport({ session, reports: [report], transcript: [], audience: "recruiter" }).attempts);
     expect(pdf).toContain("Salaire fiche");
     expect(pdf).not.toMatch(NOTHING);
     expect(csv).not.toMatch(NOTHING);

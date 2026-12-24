@@ -66,17 +66,17 @@ describe("JSON export", () => {
   ];
 
   it("gives the candidate their conversation without the agency's internal label", () => {
-    const data = buildInterviewExport({ session, report, transcript, audience: "candidate" });
+    const data = buildInterviewExport({ session, reports: [report], transcript, audience: "candidate" });
     const text = JSON.stringify(data);
     expect(text).not.toContain("à rappeler");
     expect(text).not.toContain("secret-link");
-    expect(data.transcript).toEqual([{ seq: 1, role: "agent", text: "Bonjour", created_at: T0 }]);
-    expect(data.report).not.toHaveProperty("candidate_label");
+    expect(data.attempts[0].transcript).toEqual([{ seq: 1, role: "agent", text: "Bonjour", created_at: T0 }]);
+    expect(data.attempts[0].report).not.toHaveProperty("candidate_label");
   });
 
   it("gives the agency everything, with no score", () => {
-    const data = buildInterviewExport({ session, report, transcript, audience: "recruiter" });
+    const data = buildInterviewExport({ session, reports: [report], transcript, audience: "recruiter" });
     expect(data.session).toMatchObject({ id: "s1", candidate_label: session.candidate_label });
-    expect(data.report).toMatchObject({ candidate_label: session.candidate_label, scoring: null });
+    expect(data.attempts[0].report).toMatchObject({ candidate_label: session.candidate_label, scoring: null });
   });
 });
