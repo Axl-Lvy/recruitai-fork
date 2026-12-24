@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyMoves, dropSaved, finishMove, groupByStage, linkBlocker, linkNeedsRenewal, matchesSearch, NO_MOVES, sortCards, startMove,
+  applyMoves, dropSaved, finishMove, groupByStage, linkBlocker, linkNeedsRenewal, matchesSearch, nearestColumn, NO_MOVES,
+  sortCards, startMove,
 } from "@/lib/ats/board";
 import type { Stage } from "@/lib/ats/stages";
 import type { BoardCard, LinkView } from "@/lib/ats/views";
@@ -60,6 +61,23 @@ describe("optimistic moves", () => {
     moves = finishMove(moves, "a", 1, true);
     expect(stageOf(applyMoves(cards, moves), "a")).toBe("selected");
     expect([...dropSaved(moves).keys()]).toEqual(["b"]);
+  });
+});
+
+describe("nearestColumn", () => {
+  const box = (left: number) => ({ left, right: left + 100, top: 50, bottom: 300 });
+  const columns = new Map([["a", box(10)], ["b", box(120)]]);
+
+  it("falls back to the closest column beside the board and between two columns", () => {
+    expect(nearestColumn({ x: 2, y: 100 }, columns)).toBe("a");
+    expect(nearestColumn({ x: 113, y: 100 }, columns)).toBe("a");
+    expect(nearestColumn({ x: 118, y: 100 }, columns)).toBe("b");
+    expect(nearestColumn({ x: 900, y: 300 }, columns)).toBe("b");
+  });
+
+  it("finds nothing above or below the board", () => {
+    expect(nearestColumn({ x: 50, y: 40 }, columns)).toBeNull();
+    expect(nearestColumn({ x: 50, y: 301 }, columns)).toBeNull();
   });
 });
 

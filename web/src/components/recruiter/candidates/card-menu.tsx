@@ -23,6 +23,8 @@ export interface CardActions {
 
 /** The button that opens a card. A moved card is drawn again elsewhere, and gets the focus back by this id. */
 export const cardButtonId = (applicationId: string) => `candidat-${applicationId}`;
+/** « Créer un lien » of the panel. */
+export const panelLinkButtonId = (applicationId: string) => `lien-${applicationId}`;
 
 export const blockerOf = (card: BoardCard, job: CardActions["job"]) =>
   linkBlocker({ email: card.candidate.email, hasJob: job !== null, jobOpen: Boolean(job?.open) });

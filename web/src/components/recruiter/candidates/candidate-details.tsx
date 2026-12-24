@@ -124,7 +124,7 @@ function EditForm({ candidate, onDone }: { candidate: CandidateView; onDone: () 
         </p>
       )}
       <div className="mt-1 flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" disabled={pending} onClick={onDone}>
           Annuler
         </Button>
         <Button type="submit" disabled={pending}>

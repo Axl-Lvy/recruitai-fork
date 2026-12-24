@@ -1,4 +1,5 @@
 import { FileTextIcon } from "lucide-react";
+import { AddCv } from "@/components/recruiter/candidates/add-cv";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CandidateFile } from "@/lib/ats/views";
@@ -11,9 +12,10 @@ export function CandidateCv({ candidateId, cv }: { candidateId: string; cv: Cand
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">CV</CardTitle>
-          <CardDescription>
-            Aucun CV. Un CV importé avec la même adresse e-mail complète cette fiche.
-          </CardDescription>
+          <CardDescription>Aucun CV. PDF uniquement, 4 Mo au maximum.</CardDescription>
+          <CardAction>
+            <AddCv candidateId={candidateId} />
+          </CardAction>
         </CardHeader>
       </Card>
     );
@@ -27,15 +29,16 @@ export function CandidateCv({ candidateId, cv }: { candidateId: string; cv: Cand
         <CardDescription className="[overflow-wrap:anywhere]">
           {cv.filename}, ajouté le {formatShortDate(cv.addedAt)}
         </CardDescription>
-        {cv.hasFile && (
-          <CardAction>
+        <CardAction className="flex flex-wrap justify-end gap-2">
+          {cv.hasFile && (
             <Button asChild variant="outline" size="sm">
               <a href={`/api/recruiter/candidates/${candidateId}/cv`} target="_blank" rel="noreferrer">
                 <FileTextIcon /> Ouvrir
               </a>
             </Button>
-          </CardAction>
-        )}
+          )}
+          <AddCv candidateId={candidateId} />
+        </CardAction>
       </CardHeader>
       <CardContent className="space-y-5 text-sm [overflow-wrap:anywhere]">
         {empty && <p className="text-muted-foreground">Aucune information n’a pu être lue dans ce CV.</p>}

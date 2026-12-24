@@ -10,17 +10,18 @@ import {
 const ITEMS = [
   { href: "/recruiter", label: "Tableau de bord", icon: LayoutDashboardIcon, exact: true },
   { href: "/recruiter/jobs", label: "Postes", icon: BriefcaseIcon },
-  { href: "/recruiter/candidates", label: "Candidats", icon: UsersIcon },
+  { href: "/recruiter/candidates", label: "Candidats", icon: UsersIcon, needsCandidates: true },
   { href: "/recruiter/sessions", label: "Entretiens", icon: MessagesSquareIcon },
   { href: "/recruiter/branding", label: "Branding", icon: PaletteIcon },
   { href: "/recruiter/settings", label: "Réglages", icon: Settings2Icon },
   { href: "/recruiter/lab", label: "Lab", icon: FlaskConicalIcon, ownerOnly: true },
 ];
 
-export function NavMain({ isOwner = false }: { isOwner?: boolean }) {
+/** `candidates`: false when the database does not support them. */
+export function NavMain({ isOwner = false, candidates }: { isOwner?: boolean; candidates: boolean }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
-  const items = ITEMS.filter((item) => !item.ownerOnly || isOwner);
+  const items = ITEMS.filter((item) => (!item.ownerOnly || isOwner) && (!item.needsCandidates || candidates));
 
   return (
     <SidebarGroup>

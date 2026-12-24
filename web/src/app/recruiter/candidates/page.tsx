@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { UsersIcon } from "lucide-react";
 import { AddCandidate } from "@/components/recruiter/candidates/add-candidate";
@@ -10,6 +11,7 @@ import { PageBody, PageHeader, PageIntro } from "@/components/recruiter/page-hea
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { loadBoard, loadCandidates } from "@/lib/ats/queries";
 import { requireRecruiter } from "@/lib/auth/dal";
+import { candidatesAvailable } from "@/lib/db/ats";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Candidats" };
@@ -36,6 +38,7 @@ export default function CandidatesPage({ searchParams }: PageProps<"/recruiter/c
 
 async function Candidates({ searchParams }: Pick<PageProps<"/recruiter/candidates">, "searchParams">) {
   const [{ agency }, params] = await Promise.all([requireRecruiter(), searchParams]);
+  if (!candidatesAvailable()) notFound();
   const active = FILTERS.find((filter) => filter.id === params.filtre) ?? FILTERS[0];
   return (
     <div className="space-y-4">

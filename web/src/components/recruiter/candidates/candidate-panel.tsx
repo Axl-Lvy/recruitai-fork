@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
 import { IncompleteBadge } from "@/components/recruiter/candidates/badges";
-import { blockerOf, cardButtonId, type CardActions } from "@/components/recruiter/candidates/card-menu";
+import { blockerOf, cardButtonId, panelLinkButtonId, type CardActions } from "@/components/recruiter/candidates/card-menu";
 import { InterviewLinkButton } from "@/components/recruiter/candidates/interview-link-button";
 import { InterviewLinks } from "@/components/recruiter/candidates/interview-links";
 import { MatchPanel } from "@/components/recruiter/candidates/match-panel";
@@ -41,12 +41,13 @@ export function CandidatePanel({ card, actions, onClose }: { card: BoardCard; ac
         </SheetHeader>
         <Separator />
         <div className="space-y-6 p-4">
-          <MatchPanel applicationId={applicationId} match={card.match} />
+          <MatchPanel applicationId={applicationId} candidateId={candidate.id} match={card.match} />
           <Separator />
           <section className="space-y-3">
             <h3 className="text-base font-semibold">Bilan Entretien</h3>
             <InterviewLinks links={card.link ? [card.link] : []} />
             <InterviewLinkButton
+              id={panelLinkButtonId(applicationId)}
               blocker={blockerOf(card, actions.job)}
               variant={card.link ? "outline" : "default"}
               onClick={() => actions.onCreateLink(applicationId)}

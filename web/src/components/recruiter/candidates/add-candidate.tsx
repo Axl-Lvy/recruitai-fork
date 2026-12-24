@@ -12,13 +12,13 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
-/** Quick add: the e-mail is enough. */
-export function AddCandidate({ jobId }: { jobId?: string }) {
+/** Quick add: the e-mail is enough. `blockedBy`: id of the text that says why nobody can be added. */
+export function AddCandidate({ jobId, blockedBy }: { jobId?: string; blockedBy?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline">
+        <Button type="button" variant="outline" disabled={Boolean(blockedBy)} aria-describedby={blockedBy}>
           <UserPlusIcon /> Ajouter un candidat
         </Button>
       </DialogTrigger>

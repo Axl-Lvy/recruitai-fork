@@ -8,15 +8,23 @@ import {
 } from "@dnd-kit/core";
 import { ExpiredLinkBadge, IncompleteBadge, MatchBadge } from "@/components/recruiter/candidates/badges";
 import { cardButtonId, CardMenu, type CardActions } from "@/components/recruiter/candidates/card-menu";
-import { groupByStage, linkNeedsRenewal } from "@/lib/ats/board";
+import { groupByStage, linkNeedsRenewal, nearestColumn } from "@/lib/ats/board";
 import { STAGE_LABELS, STAGES, type Stage } from "@/lib/ats/stages";
 import type { BoardCard } from "@/lib/ats/views";
 import { formatShortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** The column under the pointer. The keyboard has no pointer: the column that the card covers. */
-const columnUnder: CollisionDetection = (args) =>
-  args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args);
+/**
+ * The column under the pointer, or the nearest one beside the board and between two columns. The keyboard has no
+ * pointer: the column that the card covers.
+ */
+const columnUnder: CollisionDetection = (args) => {
+  if (!args.pointerCoordinates) return rectIntersection(args);
+  const under = pointerWithin(args);
+  if (under.length) return under;
+  const nearest = nearestColumn(args.pointerCoordinates, args.droppableRects);
+  return nearest === null ? [] : [{ id: nearest }];
+};
 
 /** The left and right arrows go from column to column. */
 const byColumn: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {

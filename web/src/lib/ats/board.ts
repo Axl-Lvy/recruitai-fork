@@ -23,6 +23,21 @@ export function groupByStage(cards: BoardCard[]): Record<Stage, BoardCard[]> {
   return columns;
 }
 
+/** The column nearest to a point that is beside the columns or between two. null above or below them. */
+export function nearestColumn<Id>(
+  { x, y }: { x: number; y: number }, columns: Iterable<[Id, { left: number; right: number; top: number; bottom: number }]>,
+): Id | null {
+  let nearest: Id | null = null;
+  let shortest = Infinity;
+  for (const [id, { left, right, top, bottom }] of columns) {
+    const distance = Math.max(left - x, x - right, 0);
+    if (y < top || y > bottom || distance >= shortest) continue;
+    nearest = id;
+    shortest = distance;
+  }
+  return nearest;
+}
+
 /** An expired link only matters while the interview is still expected. */
 export const linkNeedsRenewal = (link: LinkView | null) => link?.state === "expired" && link.status !== "completed";
 

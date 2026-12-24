@@ -49,8 +49,10 @@ export function InterviewLinkDialog({
   });
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    // The creation cannot be stopped: the window stays, to show the link.
+    <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
       <DialogContent
+        showCloseButton={!pending}
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
         onCloseAutoFocus={() => document.getElementById(openerId)?.focus()}
       >
@@ -122,7 +124,7 @@ export function InterviewLinkDialog({
               </p>
             )}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>
+              <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
                 Annuler
               </Button>
               <Button type="submit" disabled={pending}>

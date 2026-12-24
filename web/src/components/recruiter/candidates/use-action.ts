@@ -16,6 +16,9 @@ export async function settle(action: Promise<ActionResult>): Promise<ActionResul
 export const reportError = (result: ActionResult) =>
   toast.error(result.error ?? "L’action n’a pas pu être faite. Réessayez.");
 
+/** For a failure that the recruiter could miss: the message waits to be closed. */
+export const STAYS = { duration: Infinity, closeButton: true };
+
 /** Runs an action from a button: `done` after a success, a message after a refusal. */
 export function useAction() {
   const [pending, startTransition] = useTransition();

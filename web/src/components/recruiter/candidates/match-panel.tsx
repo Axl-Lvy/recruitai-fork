@@ -2,6 +2,7 @@
 
 import { Loader2Icon, RefreshCwIcon } from "lucide-react";
 import { refreshMatch } from "@/app/actions/candidates";
+import { AddCv } from "@/components/recruiter/candidates/add-cv";
 import { MatchBadge } from "@/components/recruiter/candidates/badges";
 import { useAction } from "@/components/recruiter/candidates/use-action";
 import { Button } from "@/components/ui/button";
@@ -9,22 +10,35 @@ import type { MatchView } from "@/lib/ats/views";
 import type { CvMatch } from "@/lib/db/ats/types";
 
 /** How the CV fits the job: a level in words, and what it rests on. */
-export function MatchPanel({ applicationId, match }: { applicationId: string; match: MatchView }) {
+export function MatchPanel(props: { applicationId: string; candidateId: string; match: MatchView }) {
   return (
     <section className="min-w-0 space-y-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <h3 className="text-base font-semibold">Matching CV</h3>
-        <MatchBadge match={match} short />
+        <MatchBadge match={props.match} short />
       </div>
-      <MatchBody applicationId={applicationId} match={match} />
+      <MatchBody {...props} />
     </section>
   );
 }
 
-function MatchBody({ applicationId, match }: { applicationId: string; match: MatchView }) {
+function MatchBody({
+  applicationId,
+  candidateId,
+  match,
+}: {
+  applicationId: string;
+  candidateId: string;
+  match: MatchView;
+}) {
   if (match.state === "ready") return <MatchPoints applicationId={applicationId} {...match} />;
   if (match.state === "no_cv") {
-    return <p className="text-muted-foreground">Importez le CV du candidat pour le comparer à la fiche du poste.</p>;
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-muted-foreground">Ajoutez le CV du candidat pour le comparer à la fiche du poste.</p>
+        <AddCv candidateId={candidateId} />
+      </div>
+    );
   }
   if (match.state === "no_job") {
     return <p className="text-muted-foreground">Rattachez le candidat à un poste pour comparer son CV à la fiche.</p>;

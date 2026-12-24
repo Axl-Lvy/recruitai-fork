@@ -51,8 +51,8 @@ function LinkDetails({ link }: { link: LinkView }) {
   const started = link.status !== "created";
   const facts = [
     `Créé le ${formatShortDate(link.createdAt)}`,
-    link.expiresAt &&
-      `${link.state === "expired" ? "expiré le" : "valable jusqu’au"} ${formatShortDate(link.expiresAt)}`,
+    link.expiresAt && link.state === "active" && `valable jusqu’au ${formatShortDate(link.expiresAt)}`,
+    link.expiresAt && link.state === "expired" && `expiré le ${formatShortDate(link.expiresAt)}`,
     `${link.attemptsUsed}/${link.maxAttempts} tentative${link.maxAttempts > 1 ? "s" : ""}`,
   ].filter(Boolean);
   return (
@@ -89,13 +89,13 @@ function ChangeExpiry({ link }: { link: LinkView }) {
   const [open, setOpen] = useState(false);
   const [run, pending] = useAction();
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
       <DialogTrigger asChild>
         <Button type="button" variant="ghost" size="sm">
           <CalendarClockIcon /> {link.state === "expired" ? "Prolonger" : "Modifier l’expiration"}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>Date d’expiration du lien</DialogTitle>
           <DialogDescription>Le lien fonctionne jusqu’à la fin de cette journée, heure de Paris.</DialogDescription>
@@ -126,7 +126,7 @@ function ChangeExpiry({ link }: { link: LinkView }) {
             />
           </Field>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>
               Annuler
             </Button>
             <Button type="submit" disabled={pending}>

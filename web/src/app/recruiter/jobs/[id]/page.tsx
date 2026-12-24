@@ -12,6 +12,7 @@ import { JobPrompt } from "@/components/recruiter/job-prompt";
 import { JobTitleInline } from "@/components/recruiter/job-title-inline";
 import { KeyPointsForm } from "@/components/recruiter/key-points-form";
 import { PageBody, PageHeader, PageIntro, PageSkeleton } from "@/components/recruiter/page-header";
+import { ScrollToAnchor } from "@/components/recruiter/scroll-to-anchor";
 import { SessionsTable } from "@/components/recruiter/sessions-table";
 import { JobStatusBadge } from "@/components/recruiter/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -101,13 +102,16 @@ async function JobDetail({ params }: Pick<PageProps<"/recruiter/jobs/[id]">, "pa
         }
       />
 
-      {candidatesAvailable() && (
+      {candidatesAvailable() ? (
         <section aria-labelledby="candidats" className="min-w-0 space-y-4">
           <h2 id="candidats" className="text-lg font-medium">Candidats</h2>
           <Suspense fallback={<BoardSkeleton />}>
             <JobCandidates job={{ id: job.id, open }} />
+            <ScrollToAnchor id="inviter" />
           </Suspense>
         </section>
+      ) : (
+        <ScrollToAnchor id="inviter" />
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(16rem,1fr)]">
@@ -155,7 +159,9 @@ async function JobDetail({ params }: Pick<PageProps<"/recruiter/jobs/[id]">, "pa
                       <MessagesSquareIcon />
                     </EmptyMedia>
                     <EmptyTitle>Aucun entretien</EmptyTitle>
-                    <EmptyDescription>Ajoutez un candidat ci-dessus pour démarrer.</EmptyDescription>
+                    <EmptyDescription>
+                      {open ? "Invitez un candidat ci-dessus pour démarrer." : "Le poste n’est pas ouvert."}
+                    </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
               )}

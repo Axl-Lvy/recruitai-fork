@@ -22,6 +22,7 @@ import type { CandidateFile, CandidateView } from "@/lib/ats/views";
 import { requireRecruiter } from "@/lib/auth/dal";
 import { canManageAgency } from "@/lib/auth/permissions";
 import { listJobs } from "@/lib/db";
+import { candidatesAvailable } from "@/lib/db/ats";
 import { formatShortDate } from "@/lib/format";
 
 export const metadata = { title: "Candidat" };
@@ -41,6 +42,7 @@ export default function CandidatePage({ params }: PageProps<"/recruiter/candidat
 
 async function CandidateRecord({ params }: Pick<PageProps<"/recruiter/candidates/[id]">, "params">) {
   const [{ id }, recruiter] = await Promise.all([params, requireRecruiter()]);
+  if (!candidatesAvailable()) notFound();
   const [file, jobs] = await Promise.all([
     loadCandidateFile(recruiter.agency.id, id),
     listJobs(recruiter.agency.id),
@@ -71,7 +73,9 @@ async function CandidateRecord({ params }: Pick<PageProps<"/recruiter/candidates
           </>
         }
       />
-      <RefreshWhile pending={applications.some(({ match }) => match.state === "pending")} />
+      <RefreshWhile
+        pending={applications.filter(({ match }) => match.state === "pending").map(({ applicationId }) => applicationId)}
+      />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(17rem,1fr)_minmax(0,1.7fr)]">
         <div className="min-w-0 space-y-6">
           <CandidateDetails candidate={candidate} />
@@ -124,7 +128,7 @@ function ApplicationCard({
         <ApplicationStage applicationId={applicationId} stage={stage} />
       </CardHeader>
       <CardContent className="space-y-6">
-        <MatchPanel applicationId={applicationId} match={match} />
+        <MatchPanel applicationId={applicationId} candidateId={candidate.id} match={match} />
         <Separator />
         <section className="space-y-3">
           <h3 className="text-base font-semibold">Bilan Entretien</h3>

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
+import { STAYS } from "@/components/recruiter/candidates/use-action";
 import { ImportQueue, isFinished, type ImportItem } from "@/lib/client/import-queue";
 import { cn } from "@/lib/utils";
 
@@ -31,8 +32,9 @@ function holdTab(queue: ImportQueue, onEnd: () => void) {
   const stop = queue.subscribe(check);
 }
 
-/** « Importer des CV »: PDF files dropped or chosen, sent a few at a time, with the result of each one. */
-export function ImportCvs({ jobId }: { jobId?: string }) {
+/** « Importer des CV »: PDF files dropped or chosen, sent a few at a time, with the result of each one.
+ * `blockedBy`: id of the text that says why nobody can be added. */
+export function ImportCvs({ jobId, blockedBy }: { jobId?: string; blockedBy?: string }) {
   const router = useRouter();
   const [queue] = useState(() => new ImportQueue(jobId));
   const items = useSyncExternalStore(queue.subscribe, queue.getItems, queue.getItems);
@@ -44,7 +46,6 @@ export function ImportCvs({ jobId }: { jobId?: string }) {
   const done = items.filter(isFinished).length;
 
   function show(next: boolean) {
-    visible.current = next;
     setOpen(next);
     // A finished import that was seen is over. The files still being sent stay.
     if (!next && !busy) queue.clear();
@@ -55,9 +56,12 @@ export function ImportCvs({ jobId }: { jobId?: string }) {
     holdTab(queue, () => {
       router.refresh();
       if (visible.current) return;
-      const errors = queue.getItems().filter(isError).length;
-      if (errors) toast.error(`Import terminé, ${plural(errors, "CV en échec", "CV en échec")}.`);
-      else toast.success("Import des CV terminé");
+      const errors = queue.getItems().filter(isError);
+      if (errors.length) {
+        const names = errors.slice(0, 3).map((item) => item.name).join(", ");
+        const others = errors.length > 3 ? ` et ${plural(errors.length - 3, "autre", "autres")}` : "";
+        toast.error(`Import terminé, ${errors.length} CV en échec : ${names}${others}.`, STAYS);
+      } else toast.success("Import des CV terminé");
     });
   }
 
@@ -75,6 +79,14 @@ export function ImportCvs({ jobId }: { jobId?: string }) {
     queue.retry(id);
     started(wasBusy);
   }
+
+  // Also false once the page is left, even with the Back button: the end is then announced by a message.
+  useEffect(() => {
+    visible.current = open;
+    return () => {
+      visible.current = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!busy) return;
@@ -103,7 +115,13 @@ export function ImportCvs({ jobId }: { jobId?: string }) {
 
   return (
     <>
-      <Button type="button" onClick={() => show(true)}>
+      <Button
+        type="button"
+        // The results of the last import stay readable.
+        disabled={Boolean(blockedBy) && !items.length}
+        aria-describedby={blockedBy}
+        onClick={() => show(true)}
+      >
         {busy ? <Loader2Icon className="animate-spin" /> : <UploadIcon />}
         {busy ? `Import en cours, ${done} sur ${items.length}` : "Importer des CV"}
       </Button>

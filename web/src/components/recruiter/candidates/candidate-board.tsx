@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Columns3Icon, ListIcon, UsersIcon } from "lucide-react";
 import { moveApplication } from "@/app/actions/candidates";
 import { AddCandidate } from "@/components/recruiter/candidates/add-candidate";
 import { BoardList } from "@/components/recruiter/candidates/board-list";
 import { CandidatePanel } from "@/components/recruiter/candidates/candidate-panel";
-import { cardButtonId, type CardActions } from "@/components/recruiter/candidates/card-menu";
+import { cardButtonId, panelLinkButtonId, type CardActions } from "@/components/recruiter/candidates/card-menu";
 import { ImportCvs } from "@/components/recruiter/candidates/import-cvs";
 import { InterviewLinkDialog } from "@/components/recruiter/candidates/interview-link-button";
 import { Kanban } from "@/components/recruiter/candidates/kanban";
@@ -40,7 +40,7 @@ export function CandidateBoard({ cards, job }: { cards: BoardCard[]; job: { id: 
   const sort: Sort = params.get("tri") === "date" ? "date" : "matching";
   const [openId, setOpenId] = useState<string | null>(null);
   const [linkId, setLinkId] = useState<string | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState({ text: "", count: 0 });
   const [moves, setMoves] = useState(NO_MOVES);
   const lastMove = useRef(0);
 
@@ -51,6 +51,11 @@ export function CandidateBoard({ cards, job }: { cards: BoardCard[]; job: { id: 
   }
 
   const shown = useMemo(() => applyMoves(cards, moves), [cards, moves]);
+  const latest = useRef(shown);
+  useEffect(() => {
+    latest.current = shown;
+  }, [shown]);
+
   const jobOpen = job?.open;
   const actions = useMemo(
     (): CardActions => ({
@@ -59,19 +64,23 @@ export function CandidateBoard({ cards, job }: { cards: BoardCard[]; job: { id: 
       onCreateLink: setLinkId,
       onMove: async (applicationId, stage) => {
         const id = ++lastMove.current;
-        setAnnouncement(`Candidat déplacé dans « ${STAGE_LABELS[stage]} ».`);
+        const name = latest.current.find((card) => card.applicationId === applicationId)?.candidate.label;
+        const announce = (text: string) =>
+          setAnnouncement(({ count }) => ({ text: `${name ?? "Candidat"} : ${text}`, count: count + 1 }));
+        announce(`étape « ${STAGE_LABELS[stage]} ».`);
         setMoves((current) => startMove(current, applicationId, stage, id));
         const result = await settle(moveApplication(applicationId, stage));
         setMoves((current) => finishMove(current, applicationId, id, result.ok));
         if (result.ok) return;
         reportError(result);
-        setAnnouncement("Le candidat est revenu à son étape précédente.");
+        announce("déplacement refusé, retour à l’étape précédente.");
       },
     }),
     [jobOpen],
   );
-  useRefreshWhile(cards.some((card) => card.match.state === "pending"));
+  useRefreshWhile(cards.filter((card) => card.match.state === "pending").map((card) => card.applicationId));
 
+  const closed = jobOpen === false;
   const find = (id: string | null) => shown.find((card) => card.applicationId === id);
   const opened = find(openId);
   const linked = find(linkId);
@@ -104,9 +113,14 @@ export function CandidateBoard({ cards, job }: { cards: BoardCard[]; job: { id: 
             <NativeSelectOption value="date">Trier par date</NativeSelectOption>
           </NativeSelect>
         )}
-        <div className="flex flex-wrap gap-2 sm:ml-auto">
-          <AddCandidate jobId={job?.id} />
-          <ImportCvs jobId={job?.id} />
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          {closed && (
+            <p id="ajout-ferme" className="text-sm text-muted-foreground max-sm:w-full">
+              Ce poste n’est pas ouvert : vous ne pouvez pas y ajouter de candidats.
+            </p>
+          )}
+          <AddCandidate jobId={job?.id} blockedBy={closed ? "ajout-ferme" : undefined} />
+          <ImportCvs jobId={job?.id} blockedBy={closed ? "ajout-ferme" : undefined} />
         </div>
       </div>
 
@@ -118,9 +132,11 @@ export function CandidateBoard({ cards, job }: { cards: BoardCard[]; job: { id: 
             </EmptyMedia>
             <EmptyTitle>{job ? "Aucun candidat pour ce poste" : "Aucune candidature spontanée"}</EmptyTitle>
             <EmptyDescription>
-              {job
-                ? "Importez des CV ou ajoutez une adresse e-mail pour commencer."
-                : "Les candidats ajoutés sans poste apparaissent ici."}
+              {closed
+                ? "Le poste n’est pas ouvert."
+                : job
+                  ? "Importez des CV ou ajoutez une adresse e-mail pour commencer."
+                  : "Les candidats ajoutés sans poste apparaissent ici."}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -131,14 +147,15 @@ export function CandidateBoard({ cards, job }: { cards: BoardCard[]; job: { id: 
       )}
 
       <p aria-live="polite" className="sr-only">
-        {announcement}
+        {/* A new element each time: the same sentence twice is read twice. */}
+        <span key={announcement.count}>{announcement.text}</span>
       </p>
       {opened && <CandidatePanel card={opened} actions={actions} onClose={() => setOpenId(null)} />}
       {linked && (
         <InterviewLinkDialog
           key={linked.applicationId}
           target={{ applicationId: linked.applicationId, candidate: linked.candidate }}
-          openerId={cardButtonId(linked.applicationId)}
+          openerId={(opened ? panelLinkButtonId : cardButtonId)(linked.applicationId)}
           onClose={() => setLinkId(null)}
         />
       )}

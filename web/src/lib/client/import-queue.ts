@@ -26,10 +26,15 @@ export async function refusalOf(file: File): Promise<string | null> {
   return start.includes("%PDF-") ? null : "Ce fichier n’est pas un PDF.";
 }
 
-async function sendFile(file: File, jobId?: string): Promise<ImportResult> {
+interface Target {
+  jobId?: string;
+  candidateId?: string;
+}
+
+async function post(file: File, target: Target): Promise<ImportResult> {
   const body = new FormData();
   body.set("file", file);
-  if (jobId) body.set("jobId", jobId);
+  for (const [name, id] of Object.entries(target)) if (id) body.set(name, id);
   const res = await fetch("/api/recruiter/candidates/import", {
     method: "POST", body, signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -41,6 +46,12 @@ async function sendFile(file: File, jobId?: string): Promise<ImportResult> {
 
 const failed = (message: string): ImportResult => ({ status: "failed", message });
 
+const orFailed = (sending: Promise<ImportResult>) =>
+  sending.catch(() => failed("L’envoi a échoué. Vérifiez votre connexion, puis réessayez."));
+
+/** Sends one CV, for a job or for one candidate. Never throws. */
+export const sendCv = (file: File, target: Target) => orFailed(post(file, target));
+
 /** Sends the CVs one per request, a few at a time. A file that fails never stops the others. */
 export class ImportQueue {
   private items: ImportItem[] = [];
@@ -51,7 +62,7 @@ export class ImportQueue {
   private readonly send: (file: File) => Promise<ImportResult>;
 
   constructor(jobId?: string, send?: (file: File) => Promise<ImportResult>) {
-    this.send = send ?? ((file) => sendFile(file, jobId));
+    this.send = send ?? ((file) => post(file, { jobId }));
   }
 
   readonly subscribe = (listener: () => void) => {
@@ -103,9 +114,7 @@ export class ImportQueue {
   }
 
   private async run(id: number): Promise<void> {
-    const result = await this.send(this.files.get(id)!).catch(() =>
-      failed("L’envoi a échoué. Vérifiez votre connexion, puis réessayez."),
-    );
+    const result = await orFailed(this.send(this.files.get(id)!));
     if (result.status !== "failed") this.files.delete(id);
     this.active--;
     this.update(id, result);

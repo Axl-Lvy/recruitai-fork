@@ -109,6 +109,8 @@ export function EraseCandidate({ candidateId, label }: { candidateId: string; la
     <AlertDialog
       open={open}
       onOpenChange={(next) => {
+        // The erasure cannot be stopped: the window stays until its result.
+        if (pending) return;
         setOpen(next);
         setTyped("");
       }}
@@ -160,7 +162,7 @@ export function EraseCandidate({ candidateId, label }: { candidateId: string; la
             />
           </Field>
           <AlertDialogFooter>
-            <AlertDialogCancel type="button">Annuler</AlertDialogCancel>
+            <AlertDialogCancel type="button" disabled={pending}>Annuler</AlertDialogCancel>
             <Button
               type="submit"
               disabled={!confirmed || pending}
