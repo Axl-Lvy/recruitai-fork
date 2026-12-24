@@ -159,6 +159,12 @@ function isFromProfile(texts: string[], evidence: string): boolean {
   });
 }
 
+/** Tells whether words were copied from one field of the CV. */
+export function cvQuotes(profile: CvProfile): (quote: string) => boolean {
+  const texts = textsOf(profile).map(normalize).filter(Boolean);
+  return (quote) => isFromProfile(texts, quote);
+}
+
 const distinct = <T>(items: T[], key: (item: T) => string) => [...new Map(items.map((i) => [key(i), i])).values()];
 
 /**
@@ -169,11 +175,11 @@ export function validateMatch(
   raw: unknown, profile: CvProfile, source: Pick<CvMatch, "cv_id" | "job_updated_at">, now = new Date(),
 ): CvMatch {
   const parsed = rawMatch.parse(raw);
-  const texts = textsOf(profile).map(normalize).filter(Boolean);
+  const isInCv = cvQuotes(profile);
   const matches = distinct(
     parsed.matches
       .map(({ criterion, evidence }) => ({ criterion: criterion.trim().slice(0, 160), evidence: evidence.trim() }))
-      .filter(({ criterion, evidence }) => allowed(criterion) && isFromProfile(texts, evidence)),
+      .filter(({ criterion, evidence }) => allowed(criterion) && isInCv(evidence)),
     (m) => normalize(m.criterion),
   ).slice(0, MAX_MATCHES);
   const proofs = new Set(matches.map((m) => normalize(m.evidence))).size;

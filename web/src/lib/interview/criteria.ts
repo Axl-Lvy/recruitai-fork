@@ -61,4 +61,4 @@ export const MAX_NOTES = 5000;
 
 /** Shown under the report and in the PDF. */
 export const AI_LIMITS_NOTICE =
-  "Analyse générée par une IA, uniquement à partir de ce qui a été dit pendant l’entretien. Elle a des limites et peut se tromper : elle aide la décision d’un recruteur, elle ne la remplace pas.";
+  "Analyse générée par une IA, uniquement à partir de ce qui a été dit pendant l’entretien, comparé au CV quand il y en a un. Elle a des limites et peut se tromper : elle aide la décision d’un recruteur, elle ne la remplace pas.";

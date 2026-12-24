@@ -128,6 +128,19 @@ describe("PDF of an interview", () => {
     expect(text).not.toContain("Questions du candidat");
   });
 
+  it("says which words come from the CV", () => {
+    const withCv: InterviewAnalysis = {
+      ...analysis, to_check: [{ kind: "contradiction", statement: "Le CV indique un an.", evidence, cv_quotes: ["2023 – 2024"] }],
+    };
+    const lines = pdf(report({ analysis: withCv }));
+    const at = lines.indexOf("- Le CV indique un an.");
+    expect(lines.slice(at + 1, at + 3)).toEqual(["Dit en entretien : « Trois ans en entrepôt »", "Écrit dans le CV : « 2023 – 2024 »"]);
+    const exported = (audience: "candidate" | "recruiter") =>
+      JSON.stringify(buildInterviewExport({ ...all, reports: [report({ analysis: withCv })], audience }));
+    expect(exported("recruiter")).toContain('"cv_quotes":["2023 – 2024"]');
+    expect(exported("candidate")).not.toMatch(/cv_quotes|2023|Le CV/);
+  });
+
   it("reads a version 1 analysis", () => {
     const { generated_at, approximate_times, summary, key_points, to_check } = analysis;
     const saved: InterviewAnalysis = { version: 1, generated_at, approximate_times, summary, key_points, to_check };
