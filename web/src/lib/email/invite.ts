@@ -1,5 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
+import { formatLastDay } from "@/lib/ats/expiry";
 import { resendFromAddress } from "@/lib/email/from";
 import { env } from "@/lib/env";
 import { formalGreeting, type CandidateIdentity } from "@/lib/interview/greeting";
@@ -12,6 +13,8 @@ export interface InviteEmailInput {
   candidate?: CandidateIdentity | null;
   /** How many times the candidate may take the interview (1–5). */
   maxAttempts?: number;
+  /** null for a link that does not expire. */
+  expiresAt?: string | null;
 }
 
 export type InviteEmailResult =
@@ -37,6 +40,7 @@ export function buildInviteEmail(input: InviteEmailInput): { subject: string; te
   const maxAttempts = Math.min(5, Math.max(1, input.maxAttempts ?? 1));
   const subject = `Invitation à l’entretien : ${input.jobTitle}`;
   const hello = `${formalGreeting(input.candidate)},`;
+  const lastDay = input.expiresAt ? formatLastDay(input.expiresAt) : null;
   const text = [
     hello,
     ``,
@@ -44,6 +48,7 @@ export function buildInviteEmail(input: InviteEmailInput): { subject: string; te
     ``,
     `L’entretien se fait en ligne avec une intervieweuse IA et dure environ cinq minutes.`,
     attemptsLine(maxAttempts),
+    ...(lastDay ? [`Ce lien est valable jusqu’au ${lastDay} inclus.`] : []),
     ``,
     `Ouvrez votre lien personnel :`,
     input.interviewUrl,
@@ -74,7 +79,10 @@ export function buildInviteEmail(input: InviteEmailInput): { subject: string; te
               </p>
               <p style="margin:0 0 12px;font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:#3a4650;">
                 L’entretien dure environ cinq minutes, en ligne. ${attemptsHtml(maxAttempts)}
-              </p>
+              </p>${lastDay ? `
+              <p style="margin:0 0 12px;font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:#3a4650;">
+                Ce lien est valable jusqu’au <strong>${lastDay} inclus</strong>.
+              </p>` : ""}
               <p style="margin:24px 0;">
                 <a href="${escapeAttr(input.interviewUrl)}"
                    style="display:inline-block;background:#2f6b4f;color:#ffffff;text-decoration:none;font-family:system-ui,-apple-system,sans-serif;font-size:15px;font-weight:600;padding:12px 20px;border-radius:999px;">

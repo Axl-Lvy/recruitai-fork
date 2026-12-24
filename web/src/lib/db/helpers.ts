@@ -100,6 +100,7 @@ export function normalizeSession(row: InterviewSession): InterviewSession {
     candidate_civility: row.candidate_civility ?? null,
     candidate_first_name: row.candidate_first_name ?? null,
     candidate_last_name: row.candidate_last_name ?? null,
+    ...linkColumns(row),
     invited_at: row.invited_at ?? null,
     engine: row.engine ?? null,
     end_reason: row.end_reason ?? null,
@@ -123,6 +124,12 @@ export const identityColumns = (candidate?: CandidateIdentity | null) => ({
   candidate_civility: candidate?.civility ?? null,
   candidate_first_name: candidate?.first_name ?? null,
   candidate_last_name: candidate?.last_name ?? null,
+});
+
+export const linkColumns = (link?: Partial<Pick<InterviewSession, "application_id" | "expires_at" | "revoked_at">>) => ({
+  application_id: link?.application_id ?? null,
+  expires_at: link?.expires_at ?? null,
+  revoked_at: link?.revoked_at ?? null,
 });
 
 export const UNTIMED = { started_at: null, duration_seconds: null, conversation_id: null };

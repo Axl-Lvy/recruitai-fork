@@ -18,6 +18,16 @@ const SECTIONS: { title: string; body: string[] }[] = [
     ],
   },
   {
+    title: "Candidats et CV",
+    body: [
+      "L’agence conserve une fiche par candidat : civilité, nom, prénom, e-mail, téléphone, postes concernés et étape du recrutement. Quand elle importe un CV, le fichier est gardé dans un espace privé, avec son contenu professionnel : expériences, formation, compétences et langues.",
+      "Le CV est lu par Google (Gemini), qui en extrait ces informations. Siveva ne reprend pas la photo, l’âge, la nationalité, l’adresse ni la situation familiale, même quand le CV les indique. Le fichier d’origine, lui, reste tel que le candidat l’a écrit.",
+      "Une IA compare ensuite le contenu professionnel du CV avec la fiche du poste, sans le nom ni les coordonnées. Elle indique une correspondance forte, moyenne ou faible, avec les passages du CV et les points à vérifier. C’est une aide à la lecture : une personne de l’agence décide, et aucun candidat n’est écarté automatiquement.",
+      "Sans nouveau contact pendant 2 ans, la fiche, les CV, les entretiens, les comptes rendus et les vidéos sont supprimés automatiquement.",
+      "Le candidat peut demander à l’agence à consulter, corriger ou supprimer ses données à tout moment. L’agence peut effacer définitivement tout ce qui le concerne depuis son espace.",
+    ],
+  },
+  {
     title: "Ce qui n’est pas conservé",
     body: [
       "Sans l’accord du candidat, ou sans caméra, ni l’image ni le son de l’entretien ne sont enregistrés. L’entretien se déroule de la même façon.",

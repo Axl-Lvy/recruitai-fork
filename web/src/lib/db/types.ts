@@ -138,6 +138,12 @@ export interface InterviewSession {
   candidate_civility: Civility | null;
   candidate_first_name: string | null;
   candidate_last_name: string | null;
+  /** Application that the link belongs to (null for a link without a candidate record). */
+  application_id: Uuid | null;
+  /** The link cannot start an interview after this date. null: no limit (links older than S4, public demo). */
+  expires_at: Timestamp | null;
+  /** When a recruiter cancelled the link. */
+  revoked_at: Timestamp | null;
   /** When the invitation email was created (null for synthetic / legacy). */
   invited_at: Timestamp | null;
   is_synthetic: boolean;

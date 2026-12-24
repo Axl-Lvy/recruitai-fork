@@ -13,8 +13,10 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { defaultBranding } from "@/lib/branding";
 import {
   DEMO_ACCOUNT, DEMO_IDS, UNTIMED, defaultInterviewer, durationSeconds, jobBrief, normalizeAgency, normalizeSession,
-  withTiming, type SessionContext, identityColumns,
+  withTiming, type SessionContext, identityColumns, linkColumns,
 } from "@/lib/db/helpers";
+import { seedAts } from "@/lib/db/ats/seed";
+import type { Application, Candidate, CandidateCv } from "@/lib/db/ats/types";
 import { readDurableBag, writeDurableBag } from "@/lib/db/persist";
 import { agencyAdminId, canSetRecruiterRole, withRole } from "@/lib/auth/permissions";
 import type {
@@ -56,6 +58,9 @@ interface Store {
   recording_consents: RecordingConsent[];
   tavus_conversations: TavusConversationLink[];
   interview_reviews: InterviewReview[];
+  candidates: Candidate[];
+  candidate_cvs: CandidateCv[];
+  applications: Application[];
 }
 
 const storeFile = () => dataFile("store.json");
@@ -103,6 +108,10 @@ function load(): Store | null {
   store.recording_consents ??= [];
   store.tavus_conversations ??= [];
   store.interview_reviews ??= [];
+  // Older persisted files predate the candidates.
+  store.candidates ??= [];
+  store.candidate_cvs ??= [];
+  store.applications ??= [];
   return store;
   } catch {
     return null;
@@ -177,8 +186,10 @@ function seed(): Store {
     agencies: [agency], recruiters: [recruiter], jobs: [job], interview_configs: [config],
     sessions: [], transcripts: [], reports: [],
     recordings: [], recording_consents: [], tavus_conversations: [], interview_reviews: [],
+    candidates: [], candidate_cvs: [], applications: [],
   };
   seedSyntheticCandidates(store, job, config);
+  seedAts(store, job);
   return store;
 }
 
@@ -251,7 +262,7 @@ function seedSyntheticCandidates(store: Store, job: Job, config: InterviewConfig
     const completed = minutesAgo(person.startedAgo - person.minutes);
     const session: InterviewSession = {
       id: randomUUID(), agency_id: job.agency_id, job_id: job.id, interview_config_id: config.id,
-      token: person.token, candidate_label: person.label, candidate_email: null, ...identityColumns(), invited_at: null, is_synthetic: true,
+      token: person.token, candidate_label: person.label, candidate_email: null, ...identityColumns(), ...linkColumns(), invited_at: null, is_synthetic: true,
       status: "completed", mode: "avatar", engine: "gemini", end_reason: "completed", live_starts: 1,
       max_attempts: 1, attempts_used: 1, memory,
       recruiter_status: "to_review", recruiter_rating: null, is_favorite: false, next_action: null,
@@ -289,7 +300,7 @@ function seedSyntheticCandidates(store: Store, job: Job, config: InterviewConfig
   // One invitation that has not been used yet.
   store.sessions.push({
     id: randomUUID(), agency_id: job.agency_id, job_id: job.id, interview_config_id: config.id,
-    token: newToken(), candidate_label: "Candidat C-104 (synthétique)", candidate_email: null, ...identityColumns(), invited_at: null,
+    token: newToken(), candidate_label: "Candidat C-104 (synthétique)", candidate_email: null, ...identityColumns(), ...linkColumns(), invited_at: null,
     is_synthetic: true, status: "created", mode: null, engine: null, end_reason: null, live_starts: 0,
     max_attempts: 1, attempts_used: 0, memory: emptyMemory(),
     recruiter_status: "to_review", recruiter_rating: null, is_favorite: false, next_action: null,
@@ -582,6 +593,8 @@ async function deleteJobs(agencyId: string, jobIds: string[]): Promise<void> {
   store.sessions = store.sessions.filter((s) => !(s.agency_id === agencyId && drop.has(s.job_id)));
   store.recordings = store.recordings.filter((r) => !(r.agency_id === agencyId && drop.has(r.job_id)));
   store.interview_reviews = store.interview_reviews.filter((r) => store.sessions.some((s) => s.id === r.session_id));
+  // The candidates stay, with the title of the job.
+  for (const a of store.applications) if (a.job_id && drop.has(a.job_id)) a.job_id = null;
   save();
 }
 
@@ -716,6 +729,7 @@ function insertSession(
   job: Job,
   input: {
     label?: string; email?: string | null; candidate?: CandidateIdentity; invited?: boolean; maxAttempts?: number;
+    applicationId?: string; expiresAt?: string;
   } = {},
 ): InterviewSession | null {
   const store = db();
@@ -729,6 +743,7 @@ function insertSession(
     id: randomUUID(), agency_id: job.agency_id, job_id: job.id, interview_config_id: config.id,
     token: newToken(), candidate_label: label, candidate_email: email,
     ...identityColumns(input.candidate),
+    ...linkColumns({ application_id: input.applicationId, expires_at: input.expiresAt }),
     invited_at: input.invited ? t : null, is_synthetic: false,
     status: "created", mode: null, engine: null, end_reason: null, live_starts: 0,
     max_attempts: maxAttempts, attempts_used: 0, memory: emptyMemory(),
@@ -745,6 +760,7 @@ export async function createSession(
   agencyId: string,
   input: {
     jobId: string; candidateEmail?: string; candidateLabel?: string; candidate?: CandidateIdentity; maxAttempts?: number;
+    applicationId?: string; expiresAt?: string;
   },
 ): Promise<InterviewSession | null> {
   const job = db().jobs.find((j) => j.id === input.jobId && j.agency_id === agencyId);
@@ -755,6 +771,8 @@ export async function createSession(
     candidate: input.candidate,
     invited: Boolean(input.candidateEmail),
     maxAttempts: input.maxAttempts,
+    applicationId: input.applicationId,
+    expiresAt: input.expiresAt,
   });
 }
 
@@ -867,12 +885,13 @@ async function recallFromCandidate(token: string): Promise<InterviewSession | nu
   const job = store.jobs.find((j) => j.id === bag.session.job_id && j.agency_id === bag.session.agency_id);
   if (!job || !store.interview_configs.some((c) => c.id === bag.session.interview_config_id)) return null;
   const index = store.sessions.findIndex((s) => s.id === bag.session.id);
-  if (index >= 0) store.sessions[index] = bag.session;
+  // The recruiter's side decides until when the link works, not the copy held by the browser.
+  if (index >= 0) store.sessions[index] = { ...bag.session, ...linkColumns(store.sessions[index]) };
   else store.sessions.push(bag.session);
   for (const turn of bag.transcripts) {
     if (turn.session_id === bag.session.id && !store.transcripts.some((t) => t.id === turn.id)) store.transcripts.push(turn);
   }
-  return bag.session;
+  return store.sessions.find((s) => s.id === bag.session.id) ?? null;
 }
 
 /** Hands the candidate an up-to-date signed copy of the interview (serverless hosts only). */

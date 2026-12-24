@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { fail, handleError, readJson } from "@/lib/api";
+import { CLOSED_LINK, isClosedLink } from "@/lib/ats/links";
 import { getSessionContext, markStarted } from "@/lib/db";
 import { candidateIdentity } from "@/lib/db/helpers";
 import { linkConversation, saveConsent } from "@/lib/db/replay";
@@ -34,6 +35,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
   const found = await getSessionContext(token);
   if (!found) return fail("Lien d'entretien invalide.", 404);
   const { session, job, brief, agency } = found;
+  if (isClosedLink(session)) return fail(CLOSED_LINK, 410);
   const maxAttempts = session.max_attempts ?? 1;
   const attemptsUsed = session.attempts_used ?? 0;
   if (session.status === "completed" && attemptsUsed >= maxAttempts) {

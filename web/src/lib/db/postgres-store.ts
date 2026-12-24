@@ -7,7 +7,7 @@ import { agencyAdminId, canSetRecruiterRole, withRole } from "@/lib/auth/permiss
 import { defaultBranding } from "@/lib/branding";
 import {
   DEMO_ACCOUNT, DEMO_IDS, defaultInterviewer, jobBrief, normalizeAgency, normalizeSession,
-  withTiming, type SessionContext, identityColumns,
+  withTiming, type SessionContext, identityColumns, linkColumns,
 } from "@/lib/db/helpers";
 import { query, withTransaction } from "@/lib/db/pg";
 import type {
@@ -449,6 +449,8 @@ async function insertSession(
     id: randomUUID(), agency_id: job.agency_id, job_id: job.id, interview_config_id: configs[0].id,
     token: newToken(), candidate_label: label, candidate_email: email,
     ...identityColumns(input.candidate),
+    // This database has neither the candidates nor the dates of the links (see lib/db/ats): they stay empty.
+    ...linkColumns(),
     invited_at: input.invited ? t : null, is_synthetic: false,
     status: "created", mode: null, engine: null, end_reason: null, live_starts: 0,
     max_attempts: maxAttempts, attempts_used: 0, memory: emptyMemory(),
@@ -479,6 +481,7 @@ export async function createSession(
   agencyId: string,
   input: {
     jobId: string; candidateEmail?: string; candidateLabel?: string; candidate?: CandidateIdentity; maxAttempts?: number;
+    applicationId?: string; expiresAt?: string;
   },
 ): Promise<InterviewSession | null> {
   const job = await getJob(agencyId, input.jobId);

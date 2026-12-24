@@ -10,7 +10,7 @@ import { supabaseAdmin, supabaseAuthClient } from "@/lib/db/client";
 import { agencyAdminId, canSetRecruiterRole, withRole } from "@/lib/auth/permissions";
 import {
   DEMO_ACCOUNT, DEMO_IDS, defaultInterviewer, jobBrief, normalizeAgency, normalizeSession,
-  withTiming, type SessionContext, identityColumns,
+  withTiming, type SessionContext, identityColumns, linkColumns,
 } from "@/lib/db/helpers";
 import type {
   Agency, AgencyBranding, AgencyInvite, EndReason, InterviewConfig, InterviewEngineKind,
@@ -567,6 +567,7 @@ async function insertSession(
   job: Job,
   input: {
     label?: string; email?: string | null; candidate?: CandidateIdentity; invited?: boolean; maxAttempts?: number;
+    applicationId?: string; expiresAt?: string;
   } = {},
 ): Promise<InterviewSession | null> {
   const config = check(
@@ -581,6 +582,7 @@ async function insertSession(
     id: randomUUID(), agency_id: job.agency_id, job_id: job.id, interview_config_id: config.id,
     token: newToken(), candidate_label: label, candidate_email: email,
     ...identityColumns(input.candidate),
+    ...linkColumns({ application_id: input.applicationId, expires_at: input.expiresAt }),
     invited_at: input.invited ? t : null, is_synthetic: false,
     status: "created", mode: null, engine: null, end_reason: null, live_starts: 0,
     max_attempts: maxAttempts, attempts_used: 0, memory: emptyMemory(),
@@ -594,6 +596,7 @@ export async function createSession(
   agencyId: string,
   input: {
     jobId: string; candidateEmail?: string; candidateLabel?: string; candidate?: CandidateIdentity; maxAttempts?: number;
+    applicationId?: string; expiresAt?: string;
   },
 ): Promise<InterviewSession | null> {
   const job = await getJob(agencyId, input.jobId);
@@ -604,6 +607,8 @@ export async function createSession(
     candidate: input.candidate,
     invited: Boolean(input.candidateEmail),
     maxAttempts: input.maxAttempts,
+    applicationId: input.applicationId,
+    expiresAt: input.expiresAt,
   });
 }
 

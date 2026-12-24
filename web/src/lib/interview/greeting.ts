@@ -16,7 +16,7 @@ const nameSchema = z
   .trim()
   .max(60, "Un nom ne peut pas dépasser 60 caractères.")
   .regex(/^\p{L}[\p{L}\p{M} '’.-]*$/u, "Utilisez uniquement des lettres pour le nom et le prénom.");
-const optionalName = z.literal("").transform(() => null).or(nameSchema);
+export const optionalName = z.literal("").transform(() => null).or(nameSchema);
 
 export const candidateIdentitySchema = z
   .object({
