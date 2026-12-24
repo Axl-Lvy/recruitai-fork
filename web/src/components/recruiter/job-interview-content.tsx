@@ -53,7 +53,7 @@ export function JobInterviewContentButton({ openingLine, sections }: Props) {
                 </p>
               </AccordionContent>
             </AccordionItem>
-            {sections.map((section) => (
+            {sections.filter((section) => section.body).map((section) => (
               <AccordionItem key={section.key} value={section.key}>
                 <AccordionTrigger className="text-left hover:no-underline">
                   <span className="flex flex-col items-start gap-0.5">
