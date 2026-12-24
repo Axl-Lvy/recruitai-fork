@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { fail, readJson } from "@/lib/api";
 import { appendTranscript, getSessionContext, getTranscript, recordFact } from "@/lib/db";
+import { candidateIdentity } from "@/lib/db/helpers";
 import { DEMO_STEPS, demoOpening, demoTurn } from "@/lib/interview/demo-engine";
 import { progressOf } from "@/lib/interview/progress";
 import { rateLimit } from "@/lib/rate-limit";
@@ -29,7 +30,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
   const persona = agency.interviewer.persona_name;
 
   if (body.data.step === "start") {
-    const opening = demoOpening(brief, persona);
+    const opening = demoOpening(brief, persona, candidateIdentity(session));
     // A reload restarts the script: keep a single opening line in the transcript.
     if ((await getTranscript(session.id)).length === 0) {
       await appendTranscript(token, [{ role: "agent", text: opening.say }]);
@@ -38,7 +39,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
   }
 
   const text = body.data.text?.trim() ?? "";
-  const result = demoTurn({ step: body.data.step, text, job: brief, persona, memory: session.memory });
+  const result = demoTurn({ step: body.data.step, text, job: brief, persona, memory: session.memory, candidate: candidateIdentity(session) });
 
   let memory = session.memory;
   for (const fact of result.facts) memory = (await recordFact(token, fact)) ?? memory;

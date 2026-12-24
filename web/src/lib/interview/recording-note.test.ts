@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CandidateIdentity } from "@/lib/interview/greeting";
+import { emptyMemory, type CandidateMemory } from "@/lib/interview/memory";
 import { AI_DISCLOSURE_TEMPLATE, recordingNote } from "@/lib/interview/prompt";
+import { resolveSystemInstruction } from "@/lib/interview/system-instruction";
 import { getDemoJobBrief, toJobBrief } from "@/lib/job";
 import { assemblePromptPack } from "@/lib/prompt-packs/assemble";
 import { PROMPT_PACKS, promptPackJobFacts } from "@/lib/prompt-packs/registry";
 
 vi.mock("server-only", () => ({}));
 const tavus = vi.hoisted(() => ({
-  createConversation: vi.fn(async (body: { conversational_context: string; policy?: string }) => ({
+  createConversation: vi.fn(async (body: { conversational_context: string; custom_greeting?: string; policy?: string }) => ({
     conversation_id: "c", conversation_url: body.conversational_context && "https://x",
   })),
   ensureRecruitAiPals: vi.fn(async (prompt: string) => ({ fullPalId: prompt && "p", echoPalId: "e" })),
@@ -17,6 +20,8 @@ vi.mock("@/lib/tavus/faces", () => ({
   listAgencyTavusFaces: async () => [{ id: "f" }], listSelectableTavusFaces: async () => [{ id: "f" }],
   defaultAgencyTavusFaceId: () => "f", defaultLabTavusFaceId: () => "f",
 }));
+
+const DUPONT: CandidateIdentity = { civility: "monsieur", first_name: "Paul", last_name: "DUPONT" };
 
 describe("recordingNote", () => {
   it("says what the candidate chose, before any other statement", () => {
@@ -32,12 +37,16 @@ describe("Tavus prompt", () => {
     tavus.createConversation.mockClear();
     tavus.ensureRecruitAiPals.mockClear();
   });
-  const start = async (job: ReturnType<typeof getDemoJobBrief>, recorded: boolean) => {
+  const start = async (
+    job: ReturnType<typeof getDemoJobBrief>, recorded: boolean,
+    more: { candidate?: CandidateIdentity; resume?: CandidateMemory; persona?: string } = {},
+  ) => {
     const { createTavusInterviewSession } = await import("@/lib/tavus/session");
-    await createTavusInterviewSession({ mode: "full", job, persona: "Audrey", recorded });
+    await createTavusInterviewSession({ mode: "full", job, persona: "Audrey", recorded, ...more });
+    const body = tavus.createConversation.mock.lastCall![0];
     return {
-      context: tavus.createConversation.mock.calls[0][0].conversational_context,
-      pal: tavus.ensureRecruitAiPals.mock.calls[0][0],
+      context: body.conversational_context, greeting: body.custom_greeting,
+      pal: tavus.ensureRecruitAiPals.mock.lastCall![0],
     };
   };
   const denies = "Aucun enregistrement vidéo n'existe.";
@@ -49,16 +58,42 @@ describe("Tavus prompt", () => {
   it.each([["pack with an override that denies recording", pack], ["built-in prompt", getDemoJobBrief()]])(
     "ends with the note and the hang-up rule: %s",
     async (_, job) => {
-      const { context, pal } = await start(job, true);
+      const { context } = await start(job, true);
       const note = context.lastIndexOf(recordingNote(true).trim());
       expect(note).toBeGreaterThan(context.lastIndexOf(denies));
       expect(context.lastIndexOf("## Raccrochage obligatoire")).toBeGreaterThan(note);
       expect(context.trimEnd().endsWith("Ne repose aucune question après l'au revoir.")).toBe(true);
-      expect(context.length).toBeLessThanOrEqual(8_000);
-      // All interviews share the PAL: a note there can reach another candidate.
-      expect(pal).not.toContain(recordingNote(true).trim());
     },
   );
+
+  it("sends the whole pack, down to its last section", async () => {
+    const job = toJobBrief(promptPackJobFacts(PROMPT_PACKS[0], "Fideliance"));
+    const { context } = await start(job, true);
+    expect(context).toContain(resolveSystemInstruction(job, "Audrey"));
+    for (const section of ["scenarios", "closing", "opening"]) expect(context).toContain(`] ${section}`);
+  });
+
+  it("never changes the profile that all calls share", async () => {
+    const first = await start(pack, true, { candidate: DUPONT });
+    const second = await start(getDemoJobBrief(), false, { persona: "Thomas" });
+    expect(second.pal).toBe(first.pal);
+    expect(first.pal).not.toMatch(/Dupont|Audrey|Fideliance|enregistr/);
+  });
+
+  it("greets the candidate by name, once", async () => {
+    const { greeting, context } = await start(pack, true, { candidate: DUPONT });
+    expect(greeting).toMatch(/^Bonjour Monsieur Dupont\. Je suis Audrey, une intelligence artificielle/);
+    expect(greeting).toMatch(/Pouvons-nous commencer \?$/);
+    expect(context).toContain("Tu parles à Monsieur Dupont.");
+    expect(context).toContain("Ne la répète pas");
+  });
+
+  it("apologises instead of starting over after a cut", async () => {
+    const { greeting } = await start(pack, true, { candidate: DUPONT, resume: emptyMemory() });
+    expect(greeting).toBe(
+      "Monsieur Dupont, je vous prie de nous excuser pour cette interruption. Pouvons-nous reprendre notre entretien ?",
+    );
+  });
 
   it("asks for the EU policy, which stops emotion recognition", async () => {
     await start(pack, false);

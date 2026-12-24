@@ -7,7 +7,9 @@ import { z } from "zod";
 import { text } from "@/app/actions/form-state";
 import { requireRecruiter } from "@/lib/auth/dal";
 import { completeSession, createSession, deleteSession, getJob, getSession } from "@/lib/db";
+import { candidateIdentity } from "@/lib/db/helpers";
 import { sendInviteEmail } from "@/lib/email/invite";
+import { candidateDisplayName, candidateIdentitySchema, formalName } from "@/lib/interview/greeting";
 
 export interface InviteState {
   error?: string;
@@ -17,6 +19,10 @@ export interface InviteState {
   sessionId?: string;
   maxAttempts?: number;
   emailed?: boolean;
+  /** « Monsieur Dupont »: how the interviewer will greet the candidate. */
+  greetedAs?: string;
+  /** What the recruiter typed, so that an error does not empty the form. */
+  values?: Record<string, string>;
 }
 
 function interviewOrigin(h: Headers): string {
@@ -29,37 +35,45 @@ const reserveSchema = z.object({
   jobId: z.string().min(1),
   email: z.email("Indiquez un e-mail valide."),
   maxAttempts: z.coerce.number().int().min(1).max(5),
+  candidate: candidateIdentitySchema,
 });
 
 /** Creates a candidate interview link. Does not send e-mail yet. */
 export async function reserveInvite(_previous: InviteState, formData: FormData): Promise<InviteState> {
   const recruiter = await requireRecruiter();
+  const values = Object.fromEntries(
+    ["civility", "first_name", "last_name", "email", "max_attempts"].map((name) => [name, text(formData, name)]),
+  );
   const parsed = reserveSchema.safeParse({
     jobId: text(formData, "jobId"),
-    email: text(formData, "email").trim().toLowerCase(),
-    maxAttempts: text(formData, "max_attempts") || "1",
+    email: values.email.toLowerCase(),
+    maxAttempts: values.max_attempts || "1",
+    candidate: { civility: values.civility, first_name: values.first_name, last_name: values.last_name },
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Vérifiez l’e-mail et le nombre de tentatives." };
+    return { error: parsed.error.issues[0]?.message ?? "Vérifiez les informations du candidat.", values };
   }
 
   const job = await getJob(recruiter.agency.id, parsed.data.jobId);
   if (!job || job.status !== "open") {
-    return { error: "Ce poste n'accepte pas de nouveaux entretiens (il est introuvable ou fermé)." };
+    return { error: "Ce poste n'accepte pas de nouveaux entretiens (il est introuvable ou fermé).", values };
   }
 
   const session = await createSession(recruiter.agency.id, {
     jobId: job.id,
     candidateEmail: parsed.data.email,
+    candidateLabel: candidateDisplayName(parsed.data.candidate),
+    candidate: parsed.data.candidate,
     maxAttempts: parsed.data.maxAttempts,
   });
-  if (!session) return { error: "Impossible de créer l’invitation pour ce poste." };
+  if (!session) return { error: "Impossible de créer l’invitation pour ce poste.", values };
 
   const link = `${interviewOrigin(await headers())}/interview/${session.token}`;
   refresh();
   return {
     link,
     email: parsed.data.email,
+    greetedAs: formalName(parsed.data.candidate) ?? undefined,
     sessionId: session.id,
     maxAttempts: session.max_attempts,
   };
@@ -101,6 +115,7 @@ export async function sendReservedInvite(_previous: InviteState, formData: FormD
     agencyName: recruiter.agency.name,
     jobTitle: job.title,
     interviewUrl: link,
+    candidate: candidateIdentity(session),
     maxAttempts: session.max_attempts,
   });
 

@@ -1,5 +1,6 @@
 // Row types matching supabase/migrations/*.sql (shared by the local demo store and the Supabase store).
 import type { JobFacts } from "@/lib/job";
+import type { Civility } from "@/lib/interview/greeting";
 import type { CandidateMemory } from "@/lib/interview/memory";
 import type { InterviewAnalysis } from "@/lib/interview/analysis";
 import type { InterviewReport } from "@/lib/interview/report";
@@ -136,6 +137,10 @@ export interface InterviewSession {
   candidate_label: string; // free label chosen by the recruiter; no sensitive data
   /** Email used for the invitation (null for synthetic / legacy / public demo). */
   candidate_email: string | null;
+  /** How the interviewer addresses the candidate. null when the recruiter did not say. */
+  candidate_civility: Civility | null;
+  candidate_first_name: string | null;
+  candidate_last_name: string | null;
   /** When the invitation email was created (null for synthetic / legacy). */
   invited_at: Timestamp | null;
   is_synthetic: boolean;

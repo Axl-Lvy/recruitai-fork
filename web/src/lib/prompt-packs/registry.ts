@@ -28,9 +28,9 @@ export const PROMPT_PACKS: PromptPackMeta[] = [
     location: "Baulne (91)",
     agencyLabel: "Fideliance",
     openingTemplate:
-      "Bonjour, je suis {persona}, une intelligence artificielle qui conduit un premier " +
-      "entretien de présélection pour Fideliance, pour le poste de collaborateur comptable " +
-      "à Baulne. Comment puis-je vous appeler ?",
+      "Bonjour. Je suis {persona}, une intelligence artificielle, et je conduis au nom de Fideliance " +
+      "votre premier entretien pour le poste de collaborateur comptable à Baulne. " +
+      "Je vous remercie de votre disponibilité. Comment souhaitez-vous que je m’adresse à vous ?",
     keyPoints: [
       "Motivation pour le poste", "Formation en comptabilité", "Expérience en structure comparable",
       "Relation client", "Rigueur et organisation", "Pack Office", "CEGID", "Disponibilité",

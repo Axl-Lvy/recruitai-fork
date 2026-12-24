@@ -2,12 +2,14 @@ import "server-only";
 import { Resend } from "resend";
 import { resendFromAddress } from "@/lib/email/from";
 import { env } from "@/lib/env";
+import { formalGreeting, type CandidateIdentity } from "@/lib/interview/greeting";
 
 export interface InviteEmailInput {
   to: string;
   agencyName: string;
   jobTitle: string;
   interviewUrl: string;
+  candidate?: CandidateIdentity | null;
   /** How many times the candidate may take the interview (1–5). */
   maxAttempts?: number;
 }
@@ -34,8 +36,9 @@ function attemptsHtml(maxAttempts: number): string {
 export function buildInviteEmail(input: InviteEmailInput): { subject: string; text: string; html: string } {
   const maxAttempts = Math.min(5, Math.max(1, input.maxAttempts ?? 1));
   const subject = `Invitation à l’entretien : ${input.jobTitle}`;
+  const hello = `${formalGreeting(input.candidate)},`;
   const text = [
-    `Bonjour,`,
+    hello,
     ``,
     `${input.agencyName} vous invite à passer un entretien pour le poste « ${input.jobTitle} ».`,
     ``,
@@ -62,6 +65,9 @@ export function buildInviteEmail(input: InviteEmailInput): { subject: string; te
             <td>
               <p style="margin:0 0 4px;font-family:system-ui,-apple-system,sans-serif;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;color:#2f6b4f;">Siveva</p>
               <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;font-weight:600;">Invitation à l’entretien</h1>
+              <p style="margin:0 0 12px;font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:#3a4650;">
+                ${escapeHtml(hello)}
+              </p>
               <p style="margin:0 0 12px;font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.5;color:#3a4650;">
                 <strong>${escapeHtml(input.agencyName)}</strong> vous invite pour le poste
                 <strong>« ${escapeHtml(input.jobTitle)} »</strong>.

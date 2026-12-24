@@ -13,7 +13,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
       "Le texte de la conversation entre le candidat et l’intervieweur IA, et les informations déclarées par le candidat (expérience, disponibilité, créneau, attente salariale, questions), avec ses propres mots.",
       "La vidéo de l’entretien, image et son, seulement si le candidat l’accepte avant l’appel et active sa caméra. Le choix du candidat est conservé avec sa date.",
       "Une analyse du texte pour aider le recruteur à relire : un résumé, les sujets abordés et les points à vérifier, avec les citations du candidat.",
-      "Un repère interne choisi par le recruteur pour retrouver l’entretien. Le nom complet n’est pas nécessaire.",
+      "La civilité, le nom, le prénom et l’e-mail du candidat, saisis par le recruteur pour l’inviter et pour que l’intervieweur le salue correctement.",
     ],
   },
   {
@@ -34,6 +34,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Services qui traitent la conversation",
     body: [
+      "Le nom et la civilité saisis par l’agence sont transmis au service qui assure l’appel, pour saluer le candidat.",
       "Pendant l’appel, la voix du candidat est envoyée en temps réel à Google (Gemini Live) pour produire les réponses vocales de l’intervieweur.",
       "Quand la visio est assurée par Tavus, la voix du candidat est envoyée en temps réel à Tavus, qui produit les réponses, le visage de l’intervieweur et la transcription.",
       "Après l’appel, le texte de la conversation est envoyé à Google (Gemini) pour préparer le compte rendu et l’analyse.",
