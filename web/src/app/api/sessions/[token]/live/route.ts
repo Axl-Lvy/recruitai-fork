@@ -9,7 +9,7 @@ import { plannedExperience } from "@/lib/interview/experience";
 import { resolveAgencyVisioRuntime } from "@/lib/interview/runtime";
 import { voiceGender } from "@/lib/interview/voices";
 import { createOpenAiRealtimeSession } from "@/lib/openai/realtime-session";
-import { getPromptPack } from "@/lib/prompt-packs/registry";
+import { jobPack } from "@/lib/prompt-packs/registry";
 import { purgeSessionRecordings } from "@/lib/recording/lifecycle";
 import { CONSENT_TEXT_VERSION, currentAttempt, recordingAvailable } from "@/lib/recording/policy";
 import { isTavusQuotaError } from "@/lib/tavus/client";
@@ -74,7 +74,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/sessions/[token
   const persona = runtime.persona;
   const candidate = candidateIdentity(session);
   const planned = plannedExperience(interviewer);
-  const pack = getPromptPack(brief.prompt_pack_id ?? brief.scenario_id);
+  const pack = jobPack(brief);
 
   if (planned.engine === "demo") {
     await markStarted(token, "audio", "demo");

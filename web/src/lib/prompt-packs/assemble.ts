@@ -3,7 +3,9 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { personalizeOpening, type CandidateIdentity } from "@/lib/interview/greeting";
 import { getPromptPack, packOpeningLine, type PromptPackMeta } from "@/lib/prompt-packs/registry";
+import { generatedSection } from "@/lib/prompt-packs/generated";
 import {
+  isLockedSection,
   PROMPT_SECTION_DEFS,
   type PackSectionSnapshot,
   type PromptOverridesV1,
@@ -64,6 +66,11 @@ function readDefaultSection(key: PromptSectionKey): string {
   return stripMetaHeadings(readFileSync(path.join(dir, def.file), "utf8"));
 }
 
+function sectionText(pack: PromptPackMeta, key: PromptSectionKey, custom?: string): string {
+  if (pack.jobSheet === undefined) return custom || readDefaultSection(key);
+  return generatedSection(pack, key, isLockedSection(key) ? readDefaultSection(key) : "", custom);
+}
+
 function openingBlock(openingLine: string): string {
   return (
     "\n\n---\n\n## [0] opening\n\n" +
@@ -89,7 +96,9 @@ export function loadPackSectionSnapshots(
   if (!pack) return null;
   const overrides = sanitizePromptOverrides(overridesRaw);
   const sections: PackSectionSnapshot[] = PROMPT_SECTION_DEFS.map((def) => {
-    const defaultBody = readDefaultSection(def.key);
+    const locked = isLockedSection(def.key);
+    // For a job created by an agency, the editor shows its own text. The rest is added at the assembly.
+    const defaultBody = pack.jobSheet !== undefined && !locked ? "" : sectionText(pack, def.key);
     const override = overrides?.sections?.[def.key]?.trim();
     return {
       key: def.key,
@@ -99,6 +108,7 @@ export function loadPackSectionSnapshots(
       defaultBody,
       body: override || defaultBody,
       customized: Boolean(override),
+      locked,
     };
   });
   return {
@@ -115,16 +125,16 @@ function assembleFromParts(
   overrides?: PromptOverridesV1 | null,
   candidate?: CandidateIdentity | null,
 ): AssembledPromptPack {
+  const name = persona.trim() || "Audrey";
   const parts: string[] = [HEADER];
   const used: string[] = [];
   for (const def of PROMPT_SECTION_DEFS) {
-    const override = overrides?.sections?.[def.key]?.trim();
-    const body = override || readDefaultSection(def.key);
+    const body = sectionText(pack, def.key, overrides?.sections?.[def.key]?.trim()).replaceAll("{persona}", name);
     parts.push(`\n\n---\n\n## [${def.priority}] ${def.key}\n\n${body}`);
     used.push(def.key);
   }
   const template = resolveOpeningTemplate(pack, overrides);
-  const openingLine = personalizeOpening(template.replaceAll("{persona}", persona.trim() || "Audrey"), candidate);
+  const openingLine = personalizeOpening(template.replaceAll("{persona}", name), candidate);
   const text = `${parts.join("").trim()}\n${openingBlock(openingLine)}`;
   return { text, sections: used, packId: pack.id, openingLine };
 }

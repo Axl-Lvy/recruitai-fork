@@ -70,6 +70,12 @@ export const PROMPT_SECTION_KEYS = PROMPT_SECTION_DEFS.map((s) => s.key) as [
   ...PromptSectionKey[],
 ];
 
+/** The base rules. They come from us: neither a model nor an agency can rewrite them. */
+export const LOCKED_SECTION_KEYS: readonly PromptSectionKey[] = [
+  "guardrails", "identity", "personality", "interview_flow", "closing",
+];
+export const isLockedSection = (key: PromptSectionKey) => LOCKED_SECTION_KEYS.includes(key);
+
 const sectionBodySchema = z
   .string()
   .max(80_000, "Section trop longue (80 000 caractères max).")
@@ -117,6 +123,25 @@ export function sanitizePromptOverrides(raw: unknown): PromptOverridesV1 | undef
   };
 }
 
+/**
+ * What may be saved: the opening and the job sections of `next`. The locked sections stay as they are stored,
+ * because jobs saved before the lock can have their own.
+ */
+export function withLockedSections(next: unknown, stored: unknown): PromptOverridesV1 | undefined {
+  const wanted = sanitizePromptOverrides(next);
+  const kept = sanitizePromptOverrides(stored);
+  const sections: PromptOverridesV1["sections"] = {};
+  for (const key of PROMPT_SECTION_KEYS) sections[key] = (isLockedSection(key) ? kept : wanted)?.sections?.[key];
+  return sanitizePromptOverrides({ v: 1, opening_template: wanted?.opening_template, sections });
+}
+
+/** The interviewer must give its name and say that it is an AI, whatever else the opening says. */
+export function openingError(opening: string): string | null {
+  if (!opening.includes("{persona}")) return "L’ouverture doit contenir {persona}, le prénom de l’intervieweur.";
+  if (!/intelligence artificielle|\bIA\b/.test(opening)) return "L’ouverture doit dire que l’intervieweur est une intelligence artificielle.";
+  return null;
+}
+
 export function sectionDef(key: PromptSectionKey) {
   return PROMPT_SECTION_DEFS.find((s) => s.key === key)!;
 }
@@ -130,4 +155,6 @@ export type PackSectionSnapshot = {
   body: string;
   defaultBody: string;
   customized: boolean;
+  /** Read-only: a base rule. */
+  locked: boolean;
 };
